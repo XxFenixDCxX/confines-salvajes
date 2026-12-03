@@ -141,6 +141,17 @@ decide compartir con Vesna todo lo que sabe: reconoce en su propósito
 —el bestiario— algo que vale más que la ventaja competitiva que da
 callar, y la forma entre los 18 y los 20 años antes de retirarse.
 
+### Regente Cassian — antagonista principal
+Líder de la Ciudadela. No se ve a sí mismo como un tirano: los
+monstruos empezaron como un sistema de control calculado y, a su
+manera, "funcional" — mantener a los distritos ocupados y divididos
+evitaba guerras mayores, según su lógica. El problema es que ese
+sistema se le ha ido de las manos: los monstruos llevan tiempo
+migrando fuera de control, y admitirlo en público significaría
+admitir que la Ciudadela entera se sostiene sobre una mentira. Cae
+en la confrontación final con Vesna, abriendo paso a que Doran asuma
+el liderazgo.
+
 ## El giro central
 
 Los monstruos no son una plaga natural: son una creación/herramienta
@@ -254,7 +265,7 @@ dispuesto a ayudarla a repartirlo. Todos tienen algo que perder si el
 secreto se rompe: el Gremio su monopolio, la Ciudadela su control.
 Solo Doran se queda a su lado.
 
-La confrontación con el líder de la Ciudadela (el **Regente**) destapa
+La confrontación con el líder de la Ciudadela (el **Regente Cassian**) destapa
 el giro central: los monstruos no son una plaga, son una creación de
 la propia Ciudadela para mantener ocupados y divididos a los
 distritos — y se les ha ido de las manos. Lo que empezó como una
@@ -266,7 +277,7 @@ de ese mismo descontrol.
 
 No hay vuelta atrás. Los monstruos ya liberados no se pueden
 desinventar, ni matar uno a uno hasta agotarlos. Tras el
-enfrentamiento final con el Regente, Doran —ya sin dudas— asume el
+enfrentamiento final con el Regente Cassian, Doran —ya sin dudas— asume el
 liderazgo de la Ciudadela como la única figura con legitimidad interna
 y la voluntad real de cambiar el sistema.
 
@@ -286,7 +297,6 @@ documento que define cómo sobrevive el mundo entero a partir de
 entonces.
 
 ## Pendiente de definir
-- Nombre del Regente (antagonista principal) — placeholder, a decidir
 - Diseño visual de cada monstruo (referencia de assets 3D)
 - Estilo/género final del juego (2D, 3D o por turnos estilo Pokémon) —
   pendiente de decidir una vez cerrada la historia
