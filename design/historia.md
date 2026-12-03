@@ -111,7 +111,8 @@ que ella misma ha fabricado** (mecánica de combate vs. movimiento).
 
 De los 18 a los 20 lucha por convertirse en la primera mercader tullida
 de la historia — algo que nadie ha hecho nunca — hasta que Aldric, un
-mercader veterano, acepta llevarla consigo y enseñarle el oficio.
+mercader veterano cerca del retiro, decide llevarla consigo y
+compartir con ella todo lo que sabe (ver sección de personajes).
 
 El objetivo del bestiario nace mientras crece, al ver cómo mengua la
 población de Hondoval por los propios Hurgadores y por monstruos de
@@ -132,9 +133,13 @@ primera mano cómo piensan y actúan otros monstruos — un informante
 único para el bestiario, y el primer indicio de que los monstruos no
 son simples bestias.
 
-### Aldric — mentor (placeholder, a confirmar)
-Mercader veterano del Gremio Errante que acepta llevar a Vesna consigo
-y enseñarle el oficio entre los 18 y los 20 años.
+### Aldric — mentor
+Mercader veterano del Gremio Errante, cerca de la edad de retiro (en
+el Gremio se retiran a los 35 por la peligrosidad del oficio — pocos
+llegan siquiera a esa edad). A diferencia del resto del Gremio, Aldric
+decide compartir con Vesna todo lo que sabe: reconoce en su propósito
+—el bestiario— algo que vale más que la ventaja competitiva que da
+callar, y la forma entre los 18 y los 20 años antes de retirarse.
 
 ## El giro central
 
@@ -146,7 +151,6 @@ al principio solo para salvar vidas, se convierte sin que ella lo
 busque en la prueba que destapa el engaño.
 
 ## Pendiente de definir
-- Nombre final de Aldric (o confirmar)
 - Arco narrativo detallado por actos (prólogo ya definido: la pérdida
   de la pierna; falta el resto de la estructura)
 - Diseño visual de cada monstruo (referencia de assets 3D)
