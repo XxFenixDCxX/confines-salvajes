@@ -3,13 +3,362 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Confines Salvajes — Dashboard</title>
+<title>Confines Salvajes — Registro de desarrollo</title>
+<meta name="description" content="Registro de desarrollo de Confines Salvajes: mundo, distritos, bestiario, personajes y progreso del proyecto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <main class="placeholder">
-    <h1>Confines Salvajes</h1>
-    <p>Dashboard de seguimiento en construcción.</p>
-  </main>
+
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+<nav class="indice" aria-label="Índice del documento">
+  <div class="indice__sello">CS</div>
+  <ol class="indice__lista">
+    <li><a href="#portada">Portada</a></li>
+    <li><a href="#progreso">Progreso</a></li>
+    <li><a href="#mundo">El mundo</a></li>
+    <li><a href="#bestiario">Bestiario</a></li>
+    <li><a href="#personajes">Personajes</a></li>
+    <li><a href="#historia">La historia</a></li>
+    <li><a href="#tecnico">Ficha técnica</a></li>
+  </ol>
+</nav>
+
+<main id="contenido">
+
+  <header id="portada" class="portada">
+    <p class="portada__rotulo">Registro de desarrollo — entrada en curso</p>
+    <h1 class="portada__titulo">Confines&nbsp;Salvajes</h1>
+    <p class="portada__premisa">
+      Un mundo dominado por monstruos, dividido en distritos que
+      apenas se hablan entre sí. Vesna, mercader tullida del distrito
+      más pobre, recopila un bestiario que nadie más quiere escribir
+      — mientras descubre que la amenaza que marcó su vida entera no
+      es lo que parece.
+    </p>
+    <p class="portada__meta">Última actualización del registro: <time datetime="2026-12-03">3 de diciembre de 2026</time></p>
+  </header>
+
+  <section id="progreso" class="seccion">
+    <h2 class="seccion__titulo">Progreso</h2>
+    <p class="seccion__intro">Fases del desarrollo, en orden.</p>
+    <ol class="fases">
+      <li class="fase fase--hecho">
+        <span class="fase__indice">01</span>
+        <div class="fase__cuerpo">
+          <h3 class="fase__nombre">Historia y lore</h3>
+          <p class="fase__desc">Mundo, distritos, bestiario, personajes y arco narrativo completo.</p>
+        </div>
+        <span class="fase__estado">Hecho</span>
+      </li>
+      <li class="fase fase--progreso">
+        <span class="fase__indice">02</span>
+        <div class="fase__cuerpo">
+          <h3 class="fase__nombre">Prototipo jugable</h3>
+          <p class="fase__desc">Primer nivel jugable: movimiento de Vesna (combate vs. muletas), un distrito, un monstruo.</p>
+        </div>
+        <span class="fase__estado">En curso</span>
+      </li>
+      <li class="fase">
+        <span class="fase__indice">03</span>
+        <div class="fase__cuerpo">
+          <h3 class="fase__nombre">Vertical slice</h3>
+          <p class="fase__desc">Un tramo completo y pulido del juego, de principio a fin.</p>
+        </div>
+        <span class="fase__estado">Pendiente</span>
+      </li>
+      <li class="fase">
+        <span class="fase__indice">04</span>
+        <div class="fase__cuerpo">
+          <h3 class="fase__nombre">Contenido completo</h3>
+          <p class="fase__desc">Los seis distritos, el bestiario completo y el arco narrativo implementado.</p>
+        </div>
+        <span class="fase__estado">Pendiente</span>
+      </li>
+      <li class="fase">
+        <span class="fase__indice">05</span>
+        <div class="fase__cuerpo">
+          <h3 class="fase__nombre">Pulido y optimización</h3>
+          <p class="fase__desc">Rendimiento, balance, accesibilidad.</p>
+        </div>
+        <span class="fase__estado">Pendiente</span>
+      </li>
+      <li class="fase">
+        <span class="fase__indice">06</span>
+        <div class="fase__cuerpo">
+          <h3 class="fase__nombre">Build de release</h3>
+          <p class="fase__desc">Versión final para Windows.</p>
+        </div>
+        <span class="fase__estado">Pendiente</span>
+      </li>
+    </ol>
+  </section>
+
+  <section id="mundo" class="seccion">
+    <h2 class="seccion__titulo">El mundo</h2>
+    <p class="seccion__intro">
+      La Ciudadela gobierna a distancia. Los distritos están ordenados
+      de más cercano y rico a más lejano y pobre — la distancia
+      determina cuántos mercaderes expertos llegan, y por tanto
+      cuántos recursos entran.
+    </p>
+
+    <div class="ciudadela">
+      <h3 class="ciudadela__nombre">La Ciudadela</h3>
+      <p class="ciudadela__desc">
+        Protegida por una cúpula. Los Guardia Alada montan
+        <strong>Yugales</strong> — criaturas aladas, individualmente
+        manejables — para vigilar y controlar los distritos desde el
+        cielo. Entre monstruos nunca hay ataques: una ventaja que solo
+        la Ciudadela explota.
+      </p>
+    </div>
+
+    <table class="distritos">
+      <caption class="sr-only">Distritos ordenados por cercanía a la Ciudadela</caption>
+      <thead>
+        <tr>
+          <th scope="col">Orden</th>
+          <th scope="col">Distrito</th>
+          <th scope="col">Economía</th>
+          <th scope="col">Clase</th>
+          <th scope="col">Monstruo</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td data-label="Orden">1 · más cerca</td>
+          <td data-label="Distrito">Altiplana</td>
+          <td data-label="Economía">Ganadería / cereal</td>
+          <td data-label="Clase">Rica</td>
+          <td data-label="Monstruo">Estampida gris</td>
+        </tr>
+        <tr>
+          <td data-label="Orden">2</td>
+          <td data-label="Distrito">Vedamonte</td>
+          <td data-label="Economía">Tala / madera</td>
+          <td data-label="Clase">Media</td>
+          <td data-label="Monstruo">Lindesombra</td>
+        </tr>
+        <tr>
+          <td data-label="Orden">3</td>
+          <td data-label="Distrito">Salobre</td>
+          <td data-label="Economía">Pesca costera</td>
+          <td data-label="Clase">Media-baja</td>
+          <td data-label="Monstruo">Bracemar</td>
+        </tr>
+        <tr>
+          <td data-label="Orden">4</td>
+          <td data-label="Distrito">Caldamina</td>
+          <td data-label="Economía">Minería</td>
+          <td data-label="Clase">Pobre</td>
+          <td data-label="Monstruo">Ecoraños</td>
+        </tr>
+        <tr class="distritos__hogar">
+          <td data-label="Orden">5 · más lejos</td>
+          <td data-label="Distrito">Hondoval</td>
+          <td data-label="Economía">Subsistencia</td>
+          <td data-label="Clase">La más pobre</td>
+          <td data-label="Monstruo">Hurgadores</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="mundo__nota">Hondoval, el distrito de Vesna, apenas recibe un mercader al año.</p>
+  </section>
+
+  <section id="bestiario" class="seccion">
+    <h2 class="seccion__titulo">Bestiario</h2>
+    <p class="seccion__intro">Una entrada por distrito. Toca una ficha para ver cómo se combate.</p>
+
+    <div class="bestiario__rejilla">
+
+      <article class="ficha" tabindex="0">
+        <div class="ficha__cara">
+          <p class="ficha__distrito">Hondoval</p>
+          <h3 class="ficha__nombre">Hurgadores</h3>
+          <p class="ficha__rasgo">Madrigueras · atraídos por los pies descubiertos</p>
+        </div>
+        <div class="ficha__dorso">
+          <h4>Hurgadores</h4>
+          <p>Viven en madrigueras con una entrada de forma reconocible. Inofensivos si vas con los pies cubiertos; si detectan piel descubierta, arrastran a la víctima dentro.</p>
+          <p class="ficha__debilidad">Se eliminan localizando la madriguera y quemándola desde dentro.</p>
+        </div>
+      </article>
+
+      <article class="ficha" tabindex="0">
+        <div class="ficha__cara">
+          <p class="ficha__distrito">Caldamina</p>
+          <h3 class="ficha__nombre">Ecoraños</h3>
+          <p class="ficha__rasgo">Ciegos · cazan por vibración y sonido</p>
+        </div>
+        <div class="ficha__dorso">
+          <h4>Ecoraños</h4>
+          <p>Habitan los túneles de las minas. No tienen vista: localizan a sus víctimas por el sonido y las vibraciones en la roca.</p>
+          <p class="ficha__debilidad">El silencio y el movimiento lento son la única defensa real en túneles.</p>
+        </div>
+      </article>
+
+      <article class="ficha" tabindex="0">
+        <div class="ficha__cara">
+          <p class="ficha__distrito">Salobre</p>
+          <h3 class="ficha__nombre">Bracemar</h3>
+          <p class="ficha__rasgo">Costero · arrastra con tentáculos</p>
+        </div>
+        <div class="ficha__dorso">
+          <h4>Bracemar</h4>
+          <p>Monstruo costero y acuático. Arrastra a sus víctimas al agua con tentáculos en cuanto se acercan demasiado a la orilla.</p>
+          <p class="ficha__debilidad">Mantener distancia de la costa es la primera norma en Salobre.</p>
+        </div>
+      </article>
+
+      <article class="ficha" tabindex="0">
+        <div class="ficha__cara">
+          <p class="ficha__distrito">Vedamonte</p>
+          <h3 class="ficha__nombre">Lindesombra</h3>
+          <p class="ficha__rasgo">Camuflaje perfecto · emboscada</p>
+        </div>
+        <div class="ficha__dorso">
+          <h4>Lindesombra</h4>
+          <p>Se funde por completo con el bosque. Caza por emboscada — el peligro de Vedamonte no es verlo venir, es no verlo nunca.</p>
+          <p class="ficha__debilidad">Aldric muere aquí, por el único tipo de error que llevaba años enseñando a evitar.</p>
+        </div>
+      </article>
+
+      <article class="ficha" tabindex="0">
+        <div class="ficha__cara">
+          <p class="ficha__distrito">Altiplana</p>
+          <h3 class="ficha__nombre">Estampida gris</h3>
+          <p class="ficha__rasgo">Manada · ataca en estampida</p>
+        </div>
+        <div class="ficha__dorso">
+          <h4>Estampida gris</h4>
+          <p>Monstruos grandes que viven en manada. Si se sienten amenazados, cargan todos a la vez.</p>
+          <p class="ficha__debilidad">Evitar que la manada se asuste es más seguro que enfrentarla.</p>
+        </div>
+      </article>
+
+      <article class="ficha ficha--ciudadela" tabindex="0">
+        <div class="ficha__cara">
+          <p class="ficha__distrito">La Ciudadela</p>
+          <h3 class="ficha__nombre">Yugales</h3>
+          <p class="ficha__rasgo">Alados · nunca atacan a otros monstruos</p>
+        </div>
+        <div class="ficha__dorso">
+          <h4>Yugales</h4>
+          <p>Manejables de uno en uno. La Guardia Alada los monta para vigilar y someter a la población desde el aire, sin riesgo: los monstruos nunca se atacan entre sí.</p>
+          <p class="ficha__debilidad">No nacieron en libertad — el resto del bestiario tampoco, según se descubre al final.</p>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <section id="personajes" class="seccion">
+    <h2 class="seccion__titulo">Personajes</h2>
+
+    <div class="personajes">
+      <article class="personaje">
+        <h3 class="personaje__nombre">Vesna <span class="personaje__rol">— protagonista</span></h3>
+        <p>De niña perdió una pierna salvándose de un Hurgador. En Hondoval, los tullidos nunca luchan — pero ella se entrenó en secreto con ballesta y espada. No puede correr con un arma en la mano, pero sí con el bastón y las muletas que ella misma fabricó.</p>
+      </article>
+      <article class="personaje">
+        <h3 class="personaje__nombre">Aldric <span class="personaje__rol">— mentor</span></h3>
+        <p>Mercader veterano cerca del retiro. Decide formar a Vesna rompiendo el secretismo del Gremio Errante. Muere en Vedamonte, defendiéndola de un Lindesombra.</p>
+      </article>
+      <article class="personaje">
+        <h3 class="personaje__nombre">Doran <span class="personaje__rol">— aliado</span></h3>
+        <p>Inspector de Distritos de la Ciudadela. Empieza investigando a Vesna como una anomalía administrativa; termina a su lado, con dudas que nunca desaparecen del todo. Sucede a Cassian al final de la historia.</p>
+      </article>
+      <article class="personaje">
+        <h3 class="personaje__nombre">Oruj <span class="personaje__rol">— aliado</span></h3>
+        <p>Un monstruo que ha desarrollado algo parecido al raciocinio. Primer indicio de que no todos los monstruos son simples bestias.</p>
+      </article>
+      <article class="personaje personaje--antagonista">
+        <h3 class="personaje__nombre">Regente Cassian <span class="personaje__rol">— antagonista</span></h3>
+        <p>Líder de la Ciudadela. No se ve como un tirano: los monstruos empezaron como un sistema de control calculado que se le ha ido de las manos — y admitirlo significaría admitir que la Ciudadela entera se sostiene sobre una mentira.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="historia" class="seccion">
+    <h2 class="seccion__titulo">La historia</h2>
+    <p class="seccion__intro">Prólogo, cuatro actos y un epílogo. El documento completo vive en el repositorio.</p>
+
+    <ol class="arco">
+      <li class="arco__acto">
+        <h3>Prólogo — la madriguera</h3>
+        <p>De niña, un Hurgador intenta arrastrar a Vesna a su madriguera. Para salvarla, le arrancan la pierna.</p>
+      </li>
+      <li class="arco__acto">
+        <h3>I. Hondoval, el camino cerrado</h3>
+        <p>De los 18 a los 20, Vesna lucha contra un sistema que decide por ella. Aldric llega y decide formarla.</p>
+      </li>
+      <li class="arco__acto">
+        <h3>II. El viaje</h3>
+        <p>Caldamina, Salobre, Vedamonte. El bestiario toma forma — y también el patrón de ataques fuera de lugar. Aldric muere en Vedamonte.</p>
+      </li>
+      <li class="arco__acto">
+        <h3>III. La sombra de la Ciudadela</h3>
+        <p>En Altiplana, alguien le pone trabas al viaje. Doran aparece investigándola, y termina a su lado. Conoce a Oruj.</p>
+      </li>
+      <li class="arco__acto">
+        <h3>IV. La Ciudadela</h3>
+        <p>Nadie quiere ayudarla a repartir el bestiario, salvo Doran. La confrontación con el Regente Cassian destapa el engaño: los monstruos son obra de la Ciudadela, y se le han escapado de las manos.</p>
+      </li>
+      <li class="arco__acto">
+        <h3>Epílogo</h3>
+        <p>El régimen cae. Los monstruos no desaparecen — se quedan como la nueva normalidad. El bestiario deja de ser un acto de desafío y se convierte en la base de cómo el mundo convive con lo que ya no se puede deshacer.</p>
+      </li>
+    </ol>
+
+    <a class="enlace-repo" href="https://github.com/XxFenixDCxX/confines-salvajes/blob/main/design/historia.md">Leer el documento de diseño completo en GitHub</a>
+  </section>
+
+  <section id="galeria" class="seccion">
+    <h2 class="seccion__titulo">Referencias visuales</h2>
+    <p class="galeria__vacio">Pendiente: modelos 3D de referencia para personajes, distritos y monstruos. Esta sección se rellenará a medida que se decidan los assets.</p>
+  </section>
+
+  <section id="tecnico" class="seccion seccion--tecnico">
+    <h2 class="seccion__titulo">Ficha técnica</h2>
+    <dl class="ficha-tecnica">
+      <div class="ficha-tecnica__item">
+        <dt>Motor</dt>
+        <dd>Unreal Engine</dd>
+      </div>
+      <div class="ficha-tecnica__item">
+        <dt>Plataforma objetivo</dt>
+        <dd>Windows</dd>
+      </div>
+      <div class="ficha-tecnica__item">
+        <dt>Desarrollo</dt>
+        <dd>MacBook Air M1, sincronizado por Git a una torre Windows</dd>
+      </div>
+      <div class="ficha-tecnica__item">
+        <dt>Control de versiones</dt>
+        <dd>Git + Git LFS</dd>
+      </div>
+      <div class="ficha-tecnica__item">
+        <dt>Asistencia de desarrollo</dt>
+        <dd>Claude Code, con contexto persistente en CLAUDE.md / AGENTS.md</dd>
+      </div>
+      <div class="ficha-tecnica__item">
+        <dt>Este registro</dt>
+        <dd>HTML/CSS/JS estático en <code>/docs</code>, publicado con GitHub Pages</dd>
+      </div>
+    </dl>
+  </section>
+
+  <footer class="pie">
+    <p>Confines Salvajes — registro de desarrollo generado desde el repositorio.</p>
+    <a href="https://github.com/XxFenixDCxX/confines-salvajes">github.com/XxFenixDCxX/confines-salvajes</a>
+  </footer>
+
+</main>
+
+<script src="js/main.js"></script>
 </body>
 </html>

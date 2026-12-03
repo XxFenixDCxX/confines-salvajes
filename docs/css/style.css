@@ -1,23 +1,582 @@
+/* ============================================
+   Confines Salvajes — registro de desarrollo
+   Tokens
+   ============================================ */
+:root {
+  --ink-950: #130e09;
+  --ink-900: #1a140d;
+  --ink-800: #241b11;
+  --ink-700: #332616;
+
+  --parchment: #e7d9b8;
+  --parchment-dim: #a7987a;
+  --parchment-faint: #6b5f49;
+
+  --ember: #c1552a;
+  --ember-dim: #7a3c22;
+  --moss: #7c8a5e;
+  --brass: #96824f;
+
+  --font-display: "Fraunces", serif;
+  --font-body: "Public Sans", sans-serif;
+
+  --rule: 1px solid var(--parchment-faint);
+  --max: 52rem;
+}
+
+* { box-sizing: border-box; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
 body {
   margin: 0;
-  min-height: 100vh;
+  background: var(--ink-950);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(193, 85, 42, 0.08), transparent);
+  color: var(--parchment);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.skip-link {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  background: var(--ember);
+  color: var(--ink-950);
+  padding: 0.75rem 1.25rem;
+  z-index: 100;
+}
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 3px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* ============================================
+   Índice lateral
+   ============================================ */
+.indice {
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 13rem;
+  padding: 2rem 1.25rem;
+  border-right: var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.indice__sello {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--brass);
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #0f1115;
-  color: #e8e8ea;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--brass);
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
 }
 
-.placeholder {
+.indice__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.indice__lista a {
+  color: var(--parchment-dim);
+  text-decoration: none;
+  font-size: 0.9rem;
+  border-bottom: 1px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.indice__lista a:hover,
+.indice__lista a:focus-visible {
+  color: var(--parchment);
+  border-color: var(--ember);
+}
+
+@media (max-width: 900px) {
+  .indice {
+    position: static;
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+    border-right: none;
+    border-bottom: var(--rule);
+    overflow-x: auto;
+    padding: 1.1rem 1.25rem;
+  }
+  .indice__lista {
+    flex-direction: row;
+    gap: 1.25rem;
+    white-space: nowrap;
+  }
+}
+
+main {
+  margin-left: 13rem;
+  max-width: 68rem;
+}
+
+@media (max-width: 900px) {
+  main { margin-left: 0; }
+}
+
+/* ============================================
+   Portada
+   ============================================ */
+.portada {
+  padding: 5rem 3.5rem 4rem;
+  max-width: var(--max);
+}
+
+.portada__rotulo {
+  font-size: 0.85rem;
+  color: var(--ember);
+  margin: 0 0 1.25rem;
+  letter-spacing: 0.02em;
+}
+
+.portada__titulo {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(2.75rem, 7vw, 4.75rem);
+  line-height: 1.02;
+  margin: 0 0 1.5rem;
+  color: var(--parchment);
+}
+
+.portada__premisa {
+  font-size: 1.15rem;
+  line-height: 1.6;
+  color: var(--parchment-dim);
+  max-width: 38rem;
+  margin: 0 0 1.75rem;
+}
+
+.portada__meta {
+  font-size: 0.85rem;
+  color: var(--parchment-faint);
+  font-style: italic;
+  font-family: var(--font-display);
+}
+
+/* ============================================
+   Secciones genéricas
+   ============================================ */
+.seccion {
+  padding: 3.5rem 3.5rem;
+  border-top: var(--rule);
+  max-width: var(--max);
+}
+
+.seccion__titulo {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.9rem;
+  margin: 0 0 0.6rem;
+  color: var(--parchment);
+}
+
+.seccion__intro {
+  color: var(--parchment-dim);
+  margin: 0 0 2rem;
+  max-width: 36rem;
+}
+
+@media (max-width: 640px) {
+  .portada { padding: 3rem 1.5rem 2.5rem; }
+  .seccion { padding: 2.5rem 1.5rem; }
+}
+
+/* ============================================
+   Progreso / fases
+   ============================================ */
+.fases {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fase {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr auto;
+  align-items: start;
+  gap: 1.25rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--ink-700);
+}
+
+.fase__indice {
+  font-family: var(--font-display);
+  color: var(--parchment-faint);
+  font-size: 0.95rem;
+  padding-top: 0.15rem;
+}
+
+.fase__nombre {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.1rem;
+  margin: 0 0 0.3rem;
+}
+
+.fase__desc {
+  margin: 0;
+  color: var(--parchment-dim);
+  font-size: 0.92rem;
+}
+
+.fase__estado {
+  font-size: 0.8rem;
+  color: var(--parchment-faint);
+  border: 1px solid var(--parchment-faint);
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  height: fit-content;
+  white-space: nowrap;
+}
+
+.fase--hecho .fase__estado {
+  color: var(--moss);
+  border-color: var(--moss);
+}
+.fase--hecho .fase__indice { color: var(--moss); }
+
+.fase--progreso .fase__estado {
+  color: var(--ember);
+  border-color: var(--ember);
+}
+.fase--progreso .fase__indice { color: var(--ember); }
+
+/* ============================================
+   El mundo
+   ============================================ */
+.ciudadela {
+  border: 1px solid var(--brass);
+  padding: 1.5rem 1.75rem;
+  margin-bottom: 2rem;
+}
+
+.ciudadela__nombre {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--brass);
+  margin: 0 0 0.6rem;
+  font-size: 1.2rem;
+}
+
+.ciudadela__desc {
+  margin: 0;
+  color: var(--parchment-dim);
+}
+
+.ciudadela__desc strong { color: var(--parchment); }
+
+.distritos {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.distritos th {
+  text-align: left;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-style: italic;
+  color: var(--parchment-faint);
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--brass);
+}
+
+.distritos td {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--ink-700);
+  color: var(--parchment-dim);
+}
+
+.distritos td:nth-child(2) {
+  color: var(--parchment);
+  font-weight: 600;
+}
+
+.distritos__hogar td {
+  color: var(--parchment);
+}
+.distritos__hogar td:nth-child(2) { color: var(--ember); }
+
+.mundo__nota {
+  color: var(--parchment-faint);
+  font-size: 0.88rem;
+  font-style: italic;
+  margin-top: 1rem;
+}
+
+@media (max-width: 640px) {
+  .distritos thead { display: none; }
+  .distritos, .distritos tbody, .distritos tr, .distritos td { display: block; width: 100%; }
+  .distritos tr { border-bottom: 1px solid var(--brass); padding: 0.75rem 0; }
+  .distritos td { border-bottom: none; padding: 0.2rem 0; }
+  .distritos td::before {
+    content: attr(data-label) ": ";
+    color: var(--parchment-faint);
+  }
+}
+
+/* ============================================
+   Bestiario
+   ============================================ */
+.bestiario__rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1.25rem;
+}
+
+.ficha {
+  position: relative;
+  border: 1px solid var(--parchment-faint);
+  min-height: 11rem;
+  cursor: pointer;
+  perspective: 1400px;
+}
+
+.ficha__cara,
+.ficha__dorso {
+  padding: 1.25rem 1.4rem;
+  transition: opacity 0.2s ease;
+}
+
+.ficha__dorso {
+  display: none;
+  border-top: 1px dashed var(--brass);
+}
+
+.ficha.abierta .ficha__dorso { display: block; }
+
+.ficha__distrito {
+  font-size: 0.78rem;
+  color: var(--ember);
+  margin: 0 0 0.4rem;
+}
+
+.ficha__nombre {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.35rem;
+  margin: 0 0 0.5rem;
+  color: var(--parchment);
+}
+
+.ficha__rasgo {
+  margin: 0;
+  color: var(--parchment-dim);
+  font-size: 0.88rem;
+}
+
+.ficha__dorso h4 {
+  font-family: var(--font-display);
+  margin: 0 0 0.5rem;
+  color: var(--parchment);
+}
+
+.ficha__dorso p {
+  margin: 0 0 0.75rem;
+  color: var(--parchment-dim);
+  font-size: 0.9rem;
+}
+
+.ficha__debilidad {
+  color: var(--moss) !important;
+  font-style: italic;
+}
+
+.ficha--ciudadela { border-color: var(--brass); }
+
+.ficha:hover,
+.ficha:focus-visible {
+  border-color: var(--ember);
+}
+
+/* ============================================
+   Personajes
+   ============================================ */
+.personajes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1.75rem 2rem;
+}
+
+.personaje__nombre {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.15rem;
+  margin: 0 0 0.5rem;
+  color: var(--parchment);
+}
+
+.personaje__rol {
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: 0.82rem;
+  color: var(--parchment-faint);
+}
+
+.personaje p {
+  margin: 0;
+  color: var(--parchment-dim);
+  font-size: 0.92rem;
+}
+
+.personaje--antagonista .personaje__nombre { color: var(--ember); }
+
+/* ============================================
+   Arco narrativo
+   ============================================ */
+.arco {
+  list-style: none;
+  counter-reset: acto;
+  margin: 0 0 2rem;
+  padding: 0;
+}
+
+.arco__acto {
+  counter-increment: acto;
+  position: relative;
+  padding: 0 0 1.5rem 2.75rem;
+  border-left: 1px solid var(--ink-700);
+}
+
+.arco__acto::before {
+  content: counter(acto);
+  position: absolute;
+  left: -0.7rem;
+  top: 0.1rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--ink-950);
+  border: 1px solid var(--brass);
+  color: var(--brass);
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arco__acto:last-child { border-left-color: transparent; }
+
+.arco__acto h3 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.05rem;
+  margin: 0 0 0.4rem;
+  color: var(--parchment);
+}
+
+.arco__acto p {
+  margin: 0;
+  color: var(--parchment-dim);
+  font-size: 0.92rem;
+}
+
+.enlace-repo {
+  color: var(--ember);
+  text-decoration: none;
+  font-size: 0.92rem;
+  border-bottom: 1px solid var(--ember-dim);
+}
+.enlace-repo:hover,
+.enlace-repo:focus-visible { border-color: var(--ember); }
+
+/* ============================================
+   Galería (placeholder)
+   ============================================ */
+.galeria__vacio {
+  color: var(--parchment-faint);
+  font-style: italic;
+  border: 1px dashed var(--parchment-faint);
+  padding: 2rem;
   text-align: center;
+  margin: 0;
 }
 
-.placeholder h1 {
-  font-size: 2rem;
-  margin-bottom: 0.5rem;
+/* ============================================
+   Ficha técnica
+   ============================================ */
+.ficha-tecnica {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1.5rem;
 }
 
-.placeholder p {
-  color: #9a9aa5;
+.ficha-tecnica__item dt {
+  font-size: 0.78rem;
+  color: var(--parchment-faint);
+  margin-bottom: 0.3rem;
+}
+
+.ficha-tecnica__item dd {
+  margin: 0;
+  color: var(--parchment);
+  font-size: 0.95rem;
+}
+
+.ficha-tecnica code {
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: 0.85em;
+  background: var(--ink-800);
+  padding: 0.1em 0.4em;
+}
+
+/* ============================================
+   Pie
+   ============================================ */
+.pie {
+  padding: 2.5rem 3.5rem 4rem;
+  border-top: var(--rule);
+  max-width: var(--max);
+  color: var(--parchment-faint);
+  font-size: 0.85rem;
+}
+
+.pie a {
+  color: var(--parchment-dim);
+}
+
+@media (max-width: 640px) {
+  .pie { padding: 2rem 1.5rem 3rem; }
 }
