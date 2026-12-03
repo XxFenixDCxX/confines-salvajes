@@ -1,5 +1,12 @@
 # Confines Salvajes
 
+Un mundo dominado por monstruos, dividido en distritos aislados y
+controlados a distancia por la Ciudadela. Vesna, mercader tullida del
+distrito más pobre, recopila un bestiario mientras descubre que la
+amenaza que ha marcado su vida no es lo que parece. Ver
+[`design/historia.md`](design/historia.md) para el documento de diseño
+completo.
+
 Proyecto de videojuego en Unreal Engine, desarrollado principalmente en
 macOS (MacBook Air M1) con sincronización vía Git a una máquina Windows
 para builds de esa plataforma.

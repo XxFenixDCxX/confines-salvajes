@@ -6,7 +6,7 @@
 
 ## Qué es esto
 - **Motor**: Unreal Engine [versión] — misma versión en todas las máquinas, no actualizar sin avisar/anotar aquí.
-- **Género / premisa**: [pendiente — rellenar]
+- **Género / premisa**: RPG de acción/aventura narrativo. Mundo dominado por monstruos, dividido en distritos controlados a distancia por la Ciudadela. Vesna, mercader tullida del distrito más pobre, recopila un bestiario mientras descubre que los monstruos son una herramienta de control, no una plaga natural. Ver `design/historia.md` para el documento completo.
 - **Plataformas objetivo**: Windows (confirmado). [resto por confirmar]
 - **Desarrollo**: principalmente en MacBook Air M1; sincronizado vía GitHub + Git LFS con una torre Windows para builds/pruebas en esa plataforma.
 
@@ -14,6 +14,7 @@
 ```
 /                   raíz del proyecto Unreal (Content/, Config/, Source/, *.uproject)
 /docs               dashboard estático de seguimiento (se publica con GitHub Pages)
+/design             documentos de diseño y lore (historia.md, bestiario, etc.)
 /CLAUDE.md          este fichero
 ```
 
