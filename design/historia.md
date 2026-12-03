@@ -150,7 +150,143 @@ organizarse ni cuestionar el sistema. El bestiario de Vesna, pensado
 al principio solo para salvar vidas, se convierte sin que ella lo
 busque en la prueba que destapa el engaño.
 
+## Arco narrativo completo
+
+> Final elegido: **victoria clara con precio** — el régimen de la
+> Ciudadela cae/cambia de liderazgo (hay cierre, no es un final
+> abierto), pero los monstruos liberados no desaparecen: se quedan
+> como la nueva normalidad del mundo. El bestiario de Vesna deja de
+> ser una herramienta de guerra y se convierte en la base de cómo el
+> mundo va a convivir con ellos a partir de ahora.
+
+### Prólogo — Hondoval, la madriguera
+
+Vesna es aún una niña cuando sale descalza de casa, sin saber —o sin
+creer— lo que le han contado mil veces sobre los Hurgadores. El
+monstruo la detecta por los pies descubiertos y empieza a arrastrarla
+hacia su madriguera. Para los habitantes de Hondoval solo hay una
+forma de parar eso a tiempo: arrancarle la pierna antes de que
+desaparezca bajo tierra. La salvan, pero a partir de ese día es
+tullida — y en Hondoval, ser tullido significa una cosa: nunca vas a
+luchar, solo vas a trabajar la tierra.
+
+Corte a años después.
+
+### Acto 1 — Hondoval, el camino cerrado (18-20 años)
+
+A los 18, a Vesna le asignan el cuidado de los huertos, como a
+cualquier tullido. Pero lleva media vida entrenándose a escondidas con
+ballesta y espada — no para correr hacia el peligro, sino para no
+necesitar correr nunca: lo suyo es plantar cara donde está, con el
+arma en la mano. Cuando intenta presentarse al Gremio Errante, la
+respuesta de la aldea es unánime: nunca ha habido un mercader tullido,
+y no lo va a haber ahora. Dos años de rechazo, de intentarlo una y
+otra vez, de que la examinen con lástima o con desconfianza.
+
+Hasta que llega **Aldric**, mercader veterano a las puertas del retiro
+(en el Gremio, a los 35 — pocos llegan siquiera hasta ahí). No ve a
+una tullida: ve a alguien que no necesita correr porque no piensa
+retroceder. Decide formarla él mismo, rompiendo sin decirlo la primera
+regla no escrita del Gremio: la de no regalarle a nadie el oficio.
+
+El acto cierra con Vesna saliendo de Hondoval por primera vez en su
+vida, cargando una libreta vacía que todavía no es un bestiario — solo
+la costumbre que le ha quedado de anotar, desde niña, todo lo que
+oye sobre monstruos.
+
+### Acto 2 — El viaje (Caldamina → Salobre → Vedamonte)
+
+Estructura episódica: cada distrito es una parada con su propio
+monstruo, su propia gente, su propia desconfianza que hay que
+ganarse. Aldric le enseña el oficio de verdad — no solo a luchar, sino
+a leer un distrito, a negociar, a saber cuándo un silencio esconde
+algo. Poco a poco, la libreta de Vesna deja de ser apuntes sueltos y
+empieza a parecer un documento de verdad: el primer registro que
+cruza información entre distritos que nunca se habían hablado entre
+sí.
+
+Y empieza a aparecer el patrón que nadie más está documentando: ataques
+"fuera de lugar". Un Bracemar avistado tierra adentro, donde no
+debería poder sobrevivir. Un Ecoraños a plena luz, fuera de los
+túneles. Nadie más lo conecta porque nadie más viaja lo bastante lejos,
+ni habla con suficiente gente, ni —sobre todo— se lo cuenta a nadie.
+
+A las puertas de Vedamonte, con el viaje casi terminado, Aldric muere
+defendiéndola de un Lindesombra en una emboscada que él mismo no vio
+venir — la ironía de que el más experimentado del Gremio caiga por
+exactamente el tipo de error que llevaba años enseñándole a evitar.
+Vesna termina el acto sola, con el oficio aprendido pero sin quien se
+lo enseñó, y con una libreta que ya pesa como una responsabilidad y no
+solo como una afición.
+
+### Acto 3 — Altiplana, la sombra de la Ciudadela
+
+Ya cerca de la Ciudadela, Vesna empieza a notar que el camino se le
+pone difícil de un modo que no es casualidad: rutas que de repente
+están "cerradas", mercaderes que antes la ignoraban y ahora la evitan
+activamente, encargos del Gremio que se cancelan sin explicación.
+Alguien no quiere que termine el bestiario, y tiene medios para
+ponerle obstáculos sin dar la cara.
+
+Ahí aparece **Doran**, Inspector de Distritos de la Ciudadela — al
+principio no para ayudarla, sino para investigarla: una mercader
+tullida que ha sobrevivido a una ruta que mata a mercaderes expertos
+es una anomalía que su trabajo le obliga a entender. Cuanto más la
+sigue, más se da cuenta de que los "baches en el camino" que ella
+achaca a la mala suerte son, en realidad, obra de su propia
+institución. Decide ayudarla, aunque seguirla significa traicionar
+todo lo que le han enseñado a creer desde niño sobre la Ciudadela — y
+esa duda no desaparece de golpe: lo acompaña, intermitente, durante
+el resto de la historia.
+
+En este tramo también se cruza con **Oruj**, el monstruo que razona.
+Por primera vez alguien —algo— le confirma desde dentro lo que ella
+solo sospechaba desde fuera: que no todos los monstruos se comportan
+igual, y que "quien los mueve" importa más de lo que el Gremio o la
+Ciudadela han dejado creer jamás.
+
+### Acto 4 — La Ciudadela, el bestiario como prueba
+
+Vesna llega a la Ciudadela con el bestiario ya como una prueba, no
+como un cuaderno de viaje. Y se encuentra con que nadie —ni el Gremio,
+ni los propios distritos a través de sus representantes— está
+dispuesto a ayudarla a repartirlo. Todos tienen algo que perder si el
+secreto se rompe: el Gremio su monopolio, la Ciudadela su control.
+Solo Doran se queda a su lado.
+
+La confrontación con el líder de la Ciudadela (el **Regente**) destapa
+el giro central: los monstruos no son una plaga, son una creación de
+la propia Ciudadela para mantener ocupados y divididos a los
+distritos — y se les ha ido de las manos. Lo que empezó como una
+herramienta controlada lleva tiempo escapándose: monstruos migrando
+a distritos donde nunca debieron estar, cada vez más difíciles de
+contener, cada vez más numerosos los ataques "fuera de lugar" que
+Vesna lleva documentando desde el Acto 2 sin saber que eran la prueba
+de ese mismo descontrol.
+
+No hay vuelta atrás. Los monstruos ya liberados no se pueden
+desinventar, ni matar uno a uno hasta agotarlos. Tras el
+enfrentamiento final con el Regente, Doran —ya sin dudas— asume el
+liderazgo de la Ciudadela como la única figura con legitimidad interna
+y la voluntad real de cambiar el sistema.
+
+### Epílogo
+
+Con el régimen roto, el bestiario deja de ser un acto de desafío y se
+convierte en política oficial: la base sobre la que la Ciudadela y
+los distritos empiezan, por primera vez, a compartir lo que saben
+sobre los monstruos en vez de ocultarlo. El Gremio Errante pierde su
+monopolio de información, aunque sigue existiendo como oficio. Vesna
+no ha "ganado" en el sentido de que el peligro desaparezca —los
+monstruos siguen ahí, y seguirán estando— pero sí ha cambiado la
+pregunta: de "cómo los exterminamos" a "cómo convivimos con lo que ya
+no se puede deshacer". El bestiario que empezó como la libreta de una
+niña que no se creía las historias que le contaban, termina siendo el
+documento que define cómo sobrevive el mundo entero a partir de
+entonces.
+
 ## Pendiente de definir
-- Arco narrativo detallado por actos (prólogo ya definido: la pérdida
-  de la pierna; falta el resto de la estructura)
+- Nombre del Regente (antagonista principal) — placeholder, a decidir
 - Diseño visual de cada monstruo (referencia de assets 3D)
+- Estilo/género final del juego (2D, 3D o por turnos estilo Pokémon) —
+  pendiente de decidir una vez cerrada la historia
