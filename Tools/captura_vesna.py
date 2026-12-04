@@ -1,0 +1,93 @@
+# Captura en pantalla de las animaciones: añade código TEMPORAL a VesnaStanceComponent.cpp.
+# Uso desde la raíz del proyecto: "python3 Tools/captura_vesna.py on", compilar, lanzar con
+#   UnrealEditor <uproject> /Game/ThirdPerson/Lvl_ThirdPerson -game -RenderOffscreen -ResX=960 -ResY=720 -ForceRes
+#     -UseFixedTimeStep -FPS=30 -VesnaShots -unattended
+# Los fotogramas quedan en Saved/VShots. Después "python3 Tools/captura_vesna.py off" y volver a compilar.
+import sys
+c='Source/ConfinesSalvajes/Vesna/VesnaStanceComponent.cpp'
+s=open(c).read()
+if sys.argv[1]=='off':
+    a=s.index('// TEMPCAP'); b=s.index('\n}\n',s.index('static void VesnaCapture'))+3
+    s=s[:a]+s[b:]; s=s.replace('\n	VesnaCapture(GetOwner(), this);','')
+else:
+    s=s.replace('#include "Vesna/VesnaAnimInstance.h"\n','''#include "Vesna/VesnaAnimInstance.h"
+// TEMPCAP
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "UnrealClient.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Paths.h"
+static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
+{
+	if (!FParse::Param(FCommandLine::Get(), TEXT("VesnaShots"))) return;
+	static int32 F = 0; static ACameraActor* Cam = nullptr; static FVector Start; static FRotator Face; ++F;
+	ACharacter* C = Cast<ACharacter>(Owner); APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr;
+	if (!PC) return;
+	if (!Cam) { Cam = C->GetWorld()->SpawnActor<ACameraActor>(); Cam->GetCameraComponent()->SetFieldOfView(35.f); Cam->GetCameraComponent()->bConstrainAspectRatio = false; }
+	if (F == 55) { Start = C->GetActorLocation(); Face = C->GetActorRotation(); }
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaGesto")))
+	{
+		// Sacar y guardar: espada, cambio a ballesta, guardar, y otra vez andando
+		if (F == 70 || F == 200 || F == 430) Stance->DrawWeapon(EVesnaWeapon::Sword);
+		if (F == 135 || F == 340 || F == 510) Stance->SetStance(EVesnaStance::Movement);
+		if (F == 260) Stance->DrawWeapon(EVesnaWeapon::Crossbow);
+		if (F == 400) C->SetActorLocationAndRotation(Start, Face);
+		if (F >= 400 && F < 560)
+		{
+			C->AddMovementInput(Face.Vector(), 1.f);
+			if (F % 20 == 0) C->SetActorLocationAndRotation(Start, Face);
+		}
+		const FVector Ahead = C->GetActorForwardVector(), Side = C->GetActorRightVector();
+		FVector From = Ahead * 0.75f + Side * 0.66f;
+		if (F >= 190 && F < 400 && (F < 305 || F >= 335)) From = Side * 0.8f - Ahead * 0.6f;
+		const FVector Look = C->GetActorLocation() + FVector(0, 0, 8);
+		const FVector Eye = Look + From.GetSafeNormal() * 600.f + FVector(0, 0, 55);
+		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
+		PC->SetViewTarget(Cam);
+		if (F >= 60) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
+		if (F > 574) FPlatformMisc::RequestExit(false);
+		return;
+	}
+	if (F == 300 || F == 390 || F == 480 || F == 660 || F == 750 || F == 810) C->SetActorLocationAndRotation(Start, Face);
+	if (F == 300) Stance->SetWantsToRun(true);
+	if (F == 480) { Stance->SetWantsToRun(false); Stance->SetStance(EVesnaStance::Combat); }
+	if (F == 900) Stance->SetStance(EVesnaStance::Movement);
+	// Los dos tramos corriendo vuelven al llano cada medio segundo, para ver la carrera sin rampas
+	if (F > 300 && F < 480 && F % 15 == 0) C->SetActorLocationAndRotation(Start, Face);
+	if ((F >= 300 && F < 480) || (F >= 660 && F < 870)) C->AddMovementInput(Face.Vector(), 1.f);
+	const FVector Fw = C->GetActorForwardVector(), Rt = C->GetActorRightVector();
+	const FVector Quarter = Fw * 0.8f + Rt * 0.6f, Left = Fw * 0.7f - Rt * 0.7f;
+	FVector Dir = Quarter;
+	if (F >= 300 && F < 390) Dir = Rt;
+	if (F >= 600 && F < 660) Dir = Left;
+	if (F >= 660 && F < 750) Dir = -Rt;
+	if (F >= 810 && F < 870) Dir = Fw;
+	const FVector At = C->GetActorLocation() + FVector(0, 0, -4);
+	const FVector Pos = At + Dir.GetSafeNormal() * 580.f + FVector(0, 0, 45);
+	Cam->SetActorLocationAndRotation(Pos, (At - Pos).Rotation());
+	PC->SetViewTarget(Cam);
+	const bool Shot = (F >= 60 && F < 300) || (F >= 330 && F < 390) || (F >= 420 && F < 480) || (F >= 510 && F < 660) || (F >= 690 && F < 750) || (F >= 780 && F < 810) || (F >= 830 && F < 940);
+	if (F >= 330 && F < 480)
+	{
+		// Medida del codo derecho al correr (grados doblado; 0 = brazo recto)
+		const USkeletalMeshComponent* M = C->GetMesh();
+		auto P = [M](const TCHAR* B) { return M->GetSocketTransform(B, RTS_Component).GetLocation(); };
+		const FVector S = P(TEXT("upperarm_r")), E = P(TEXT("lowerarm_r")), H = P(TEXT("hand_r"));
+		// FALTA: cuánto se queda el puño sin llegar al mango (cm)
+		const UVesnaAnimInstance* A = Cast<UVesnaAnimInstance>(M->GetAnimInstance());
+		const FQuat Q = UVesnaAnimInstance::HandFrame(M->GetSkeletalMeshAsset(), true);
+		const FVector Fist = M->GetSocketTransform(TEXT("hand_r"), RTS_Component).TransformPosition(Q.RotateVector(Stance->GripOffset));
+		if (A) UE_LOG(LogTemp, Warning, TEXT("FALTA %d %.1f"), F, FVector::Dist(Fist, A->GetTargets().CrutchGrip));
+		UE_LOG(LogTemp, Warning, TEXT("CODO %d %.1f S %s E %s H %s"), F,
+			FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct((E - S).GetSafeNormal(), (H - E).GetSafeNormal()))),
+			*S.ToCompactString(), *E.ToCompactString(), *H.ToCompactString());
+	}
+	if (Shot) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
+	if (F > 944) FPlatformMisc::RequestExit(false);
+}
+''')
+    assert '	PlantCrutch();\n' in s, 'no encuentro donde enganchar la captura'
+    # antes de colocar la muleta: si la captura mueve al personaje, la muleta le sigue
+    s=s.replace('	PlantCrutch();\n','	VesnaCapture(GetOwner(), this);\n	PlantCrutch();\n',1)
+open(c,'w').write(s)

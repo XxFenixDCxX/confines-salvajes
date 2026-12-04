@@ -1,0 +1,103 @@
+# Vesna — modelo y animación (traspaso, 2026-12-04)
+
+## Decidido con el usuario
+- Le falta la **pierna derecha, por encima de la rodilla**.
+- Modo movimiento: muleta en la mano derecha (reposo, andar, correr).
+- Modo arma: **muleta bajo la axila izquierda**, arma en la derecha; no corre.
+- Primer cuerpo (ya sustituido): maniquí recortado (`SKM_Vesna`).
+- Animaciones **propias, por código en C++**. Nada genérico descargado.
+- Primero se termina la animación; **después, en sesión nueva, se define cómo es
+  Vesna y se adapta todo**.
+
+## Estado
+- Todas aprobadas por el usuario (2026-12-04): reposo, andar y correr con muleta;
+  guardia y avance con arma. Lo de "Mejorable" queda para la adaptación.
+- Vídeos locales (ignorados por git): `Saved/vesna-*.mp4`.
+
+## Cómo funciona
+- `Vesna/VesnaGait.cpp`: una función por marcha (`CrutchIdle`, `CrutchWalk`,
+  `CrutchRun`, `CombatIdle`, `CombatWalk`) que devuelve objetivos (tobillo,
+  contera, cadera, tronco, manos). `Evaluate` las mezcla.
+- `Vesna/VesnaAnimInstance.cpp`: coloca el esqueleto del maniquí sobre esos
+  objetivos (IK de dos huesos) y busca el suelo bajo pie y contera.
+- `Vesna/VesnaStanceComponent`: modos, velocidades, zancadas (andar 105, correr
+  210, arma 125 cm) y orientación de la muleta.
+- Espacio de la malla: +Y delante, +X izquierda, suelo en Z = 0.
+- En los apoyos, pie y contera retroceden lo mismo que avanza el cuerpo: si se
+  cambia una zancada o una velocidad no patinan, pero cambia la cadencia.
+
+## Aspecto de Vesna (elegido por el usuario, 2026-12-04)
+- Menuda y fibrosa, brazos y hombros marcados por años de muleta.
+- Cara seria y observadora, piel curtida, alguna marca.
+- Pelo corto a la mandíbula.
+- Túnica hasta medio muslo, remendada, con cinturón ancho.
+- Bota alta con polaina reforzada hasta la rodilla; nunca piel al aire en pie ni
+  pierna (Hurgadores).
+- Paleta de tierras apagadas con un solo acento: pañuelo rojo óxido.
+- **Dos aspectos**:
+  - **18 años, huertos** (hasta que se va con Aldric): sin mochila ni bestiario.
+  - **20 años, mercader** (desde que decide irse): mochila alta con armazón y manta,
+    bestiario, y **espada y ballesta visibles en la mochila**.
+- Muñón: pernera doblada y atada con cordel.
+- **Bocetos de la segunda ronda aprobados** (2026-12-04): mochila estrecha, manta a
+  la altura de los hombros, empuñadura sobre el hombro derecho, bestiario en la
+  cadera izquierda, delantal a los 18.
+- **Armas en la espalda** (pedido por el usuario): el arma que empuña no puede verse
+  en la mochila. Con espada, la ballesta sigue en la espalda; con ballesta, la
+  espada; en modo muleta, las dos. Al cambiar, una animación la **coge** de la
+  espalda (y la devuelve); nada de aparecer o desaparecer de golpe.
+- Ojo al construir: la mochila no debe chocar con brazos ni muleta. Espada,
+  ballesta, mochila y bestiario, como piezas separadas del cuerpo.
+
+## Modelo actual (2026-12-04, aprobado en el juego)
+- Base: Quaternius **Universal Base Characters** y **Modular Character Outfits -
+  Fantasy**, versiones Standard gratuitas, **CC0**. Zips en `~/Downloads`,
+  extraídos en `Saved/Terceros/` (ignorado por git). Blender 5.3.0 (Homebrew).
+- `Tools/adaptar_vesna.py` monta los dos aspectos en Blender y, con `exportar`,
+  escribe las piezas (`Cuerpo`, `Huertos`, `Mercader`, `Espada`, `Ballesta`) en
+  `Saved/VesnaModelo/export/`. Uso en la cabecera del script.
+- `Tools/importar_vesna.py` las reimporta en `/Game/Vesna/Modelo` (commandlet).
+- `VesnaStanceComponent` usa `Cuerpo` como malla y cuelga el resto como piezas
+  que siguen su pose. Aspecto por defecto: mercader; `-VesnaHuertos` fuerza huertos.
+- El diseño de las manos está aprobado (puño derecho ya cerrado en la malla).
+- Esqueleto con los nombres del maniquí, sin `spine_04/05`: el código reparte el
+  giro del tronco entre las vértebras que haya. Cadera 93,2 cm, rodilla 53,5,
+  tobillo 7,1 (`VesnaGait::AnkleHeight`); brazos unos 4 cm más cortos.
+
+## Al cambiar de cuerpo
+1. Mantener los nombres de hueso del maniquí; si no, adaptar `VesnaAnimInstance`.
+2. Reajustar medidas: tobillo, pivotes de talón y almohadilla (`PlaceFoot`),
+   `CrutchLength`, `ArmpitOffset`, `GripOffset`, posiciones de manos.
+3. Revisar la muleta definitiva: la misma malla se acorta en la mano y se estira
+   en la axila; en modo arma convendría una pieza o mecanismo propio.
+4. Capturar y revisar: `Tools/captura_vesna.py`.
+
+## Mejorable
+- Codo derecho al correr: ajustado (menos rebote de cadera y vuelco del tronco, la
+  contera pasa por fuera en vez de subir, mango algo más cerca), **aprobado**
+  (2026-12-04). En llano el doblez máximo baja de 93° a 75° y el puño ya casi no
+  se queda corto del mango (6,3 → 1,5 cm).
+- Sacar y guardar el arma: gesto propio de ~1 s (`VesnaGait::DrawPhases`),
+  **aprobado** como está (2026-12-05). Controles: `1` espada y `2` ballesta (cruceta
+  izquierda/derecha); `Q` guarda o saca la última. La derecha pasa la muleta
+  delante, la izquierda la sube a la axila y la derecha coge el arma de la espalda.
+  Cambiar de arma devuelve una y saca la otra. No corre hasta recuperar la muleta.
+- Armas (elegidas por el usuario): espada corta gastada de hierro mellado y ballesta
+  pequeña de una mano, colgada ahora del costado derecho de la mochila. Cada una es
+  una malla rígida que va en la espalda (`VesnaGait::Sheath`) o en la mano.
+- A los 18 (huertos) no puede sacar armas.
+- No hay animación de salto, ataque ni giro en el sitio.
+- Mejoras del gesto pedidas tras aprobarlo (2026-12-05):
+  - Brazo derecho antinatural al sacar y guardar la espada; revisar también la ballesta.
+  - La espada no sale entera a lo largo de la vaina: desliza un tramo, gira por
+    delante y puede atravesarla un instante.
+  - La muleta se levanta del suelo unas décimas en el cambio de mano.
+- Ataque y disparo: proponer cómo serán y que el usuario lo decida antes de construirlos.
+- Sin probar a mano por el usuario: teclas `1`, `2` y `Q` (las capturas llaman a las
+  funciones directamente).
+
+## Técnica
+- Compilar con el editor abierto: añadir `-NoHotReload -NoHotReloadFromIDE` a
+  `Build.sh` y reiniciar el editor después.
+- Unreal MCP: abrir el editor con `-ModelContextProtocolStartServer` **antes** de
+  iniciar la sesión de Claude Code.

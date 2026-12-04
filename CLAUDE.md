@@ -15,17 +15,24 @@
 - MacBook Air M1 16 GB, macOS 27.2, Xcode 27.2, Unreal Engine 5.8.4 (`/Users/Shared/Epic Games/UE_5.8`).
 - `ConfinesSalvajes.uproject`: proyecto C++ creado desde el Third Person Template (incluye sus variantes Combat, Platforming y SideScrolling). El editor compila.
 - En un Mac nuevo, antes de compilar: aceptar la licencia de Xcode, `sudo xcodebuild -runFirstLaunch` y `xcodebuild -downloadComponent MetalToolchain`.
-- El juego arranca en ventana (`-game`, Metal SM5). Controles de la mecánica probados jugando (2026-12-04). **Pendiente**: abrir el editor completo y probar el empaquetado.
+- El juego arranca en ventana (`-game`, Metal SM5). Controles de la mecánica probados jugando (2026-12-04). El editor completo abre (2026-12-04). **Pendiente**: probar el empaquetado.
 - En M1 no hay Nanite ni Virtual Shadow Maps (requieren M2+). Xcode 26.4 es incompatible con UE.
 
 ## Mecánica central (prototipo)
 - `Source/ConfinesSalvajes/Vesna/VesnaStanceComponent`: modo movimiento (muleta, puede correr) y modo combate (arma, solo anda). Velocidades editables en el componente.
-- Controles: `Q` / botón superior del mando cambia de modo; mantener `Shift izq.` / pulsar stick izquierdo para correr.
-- El arma es un bloque provisional. La muleta (`/Game/Vesna/Props/SM_MuletaVesna`) está importada desde el OBJ de `design/assets/` (escalado a cm y con UVs temporales); su posición en la mano se calculó con la pose de reposo y se comprobó en pantalla (en Z va escalada a 0.88 para llegar al suelo); **Pendiente**: animaciones propias (andar/correr con muleta, combate con arma); ahora se usan las del maniquí y los objetos solo van pegados a la mano.
-- Test: `Automation RunTests ConfinesSalvajes`.
+- Controles: `1` espada, `2` ballesta (cruceta izq./der.); `Q` / botón superior del mando guarda o saca la última arma; mantener `Shift izq.` / pulsar stick izquierdo para correr.
+- Vesna: sin pierna derecha por encima de la rodilla. Su cuerpo es `/Game/Vesna/Modelo`, montado desde packs CC0 de Quaternius con `Tools/adaptar_vesna.py` e importado con `Tools/importar_vesna.py`.
+- Animaciones **propias, calculadas por código** (sin secuencias ni AnimBP): `VesnaGait` decide dónde van pie, contera, cadera y brazos; `VesnaAnimInstance` coloca el esqueleto con IK. Nada de animaciones genéricas descargadas (las de Mixamo se probaron y se rechazaron).
+- La muleta (`/Game/Vesna/Props/SM_MuletaVesna`, desde el OBJ de `design/assets/`) se orienta cada frame de la mano al punto de apoyo, acortada a 87 cm en la mano.
+- Modo arma: la muleta pasa bajo la axila izquierda (alargada hasta ella) como apoyo, el arma en la derecha; no corre.
+- Velocidades (cm/s): muleta andar 110, correr 380; arma andar 160.
+- **Estado (2026-12-04)**: todas las animaciones (muleta: reposo, andar, correr; arma: reposo, andar) **aprobadas por el usuario**.
+- **Modelo nuevo de Vesna** (Quaternius CC0, dos aspectos: huertos y mercader) importado en `/Game/Vesna/Modelo` y animándose en el juego, **aprobado**, igual que el ajuste del codo al correr. Gesto de sacar/guardar espada y ballesta **aprobado** como está (2026-12-05). Siguiente: brazo derecho en ese gesto, espada que salga entera de la vaina, muleta apoyada en el cambio de mano, muleta que no se estire y ataque/disparo. Leer `design/vesna-modelo-y-animacion.md`.
+- Los assets de Mixamo se borraron (2026-12-04). Nada de este trabajo está commiteado.
+- Tests: `Automation RunTests ConfinesSalvajes` (`Vesna.Stance` y `Vesna.Marcha`).
 
 ## Unreal MCP
-- Plugins `ModelContextProtocol` y `AllToolsets` activados; `.mcp.json` generado por el editor (`http://127.0.0.1:8000/mcp`). El editor tiene que estar abierto antes de iniciar la sesión de Claude Code.
+- Plugins `ModelContextProtocol` y `AllToolsets` activados; `.mcp.json` generado por el editor (`http://127.0.0.1:8000/mcp`). El editor tiene que estar abierto antes de iniciar la sesión de Claude Code. El servidor **no arranca solo** (`bAutoStartServer` es `false` por defecto): abrir el editor con `-ModelContextProtocolStartServer` o ejecutar `ModelContextProtocol.StartServer` en su consola. Comprobado el 2026-12-04.
 - Aviso del plugin: revisar la sección 6(e) de la EULA de Unreal (los datos enviados al LLM no deben usarse para entrenamiento).
 - Plugin de Claude "Unreal Engine Skills" activado en la cuenta.
 

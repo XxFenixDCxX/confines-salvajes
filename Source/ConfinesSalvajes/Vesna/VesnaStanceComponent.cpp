@@ -4,6 +4,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
 #include "GameFramework/Character.h"
@@ -11,38 +12,160 @@
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Vesna/VesnaAnimInstance.h"
 
 UVesnaStanceComponent::UVesnaStanceComponent()
 {
-	PrimaryComponentTick.bCanEverTick = false;
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.TickGroup = TG_PostPhysics;
 
+	const auto Part = [](const TCHAR* Name)
+	{
+		return TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(FString::Printf(
+			TEXT("/Game/Vesna/Modelo/%s/SKM_Vesna_%s/SkeletalMeshes/SKM_Vesna_%s.SKM_Vesna_%s"), Name, Name, Name, Name)));
+	};
+	BodyMesh = Part(TEXT("Cuerpo"));
+	GardenParts = { Part(TEXT("Huertos")) };
+	MerchantParts = { Part(TEXT("Mercader")) };
+	const auto Prop = [](const TCHAR* Name)
+	{
+		return TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(FString::Printf(
+			TEXT("/Game/Vesna/Modelo/%s/SM_Vesna_%s/StaticMeshes/SM_Vesna_%s.SM_Vesna_%s"), Name, Name, Name, Name)));
+	};
+	SwordMesh = Prop(TEXT("Espada"));
+	CrossbowMesh = Prop(TEXT("Ballesta"));
 	CrutchMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Vesna/Props/SM_MuletaVesna.SM_MuletaVesna")));
-	// Valores calculados con la pose de reposo (MM_Idle) del maniquí para que, respecto al hueso hand_r,
-	// los objetos queden verticales y agarrados por la palma
-	const FRotator Upright(-3.f, 86.06f, -85.9f);
-
-	// La muleta se acorta un poco en Z para que la contera llegue justo al suelo con el mango en la mano
-	CrutchOffset = FTransform(Upright, FVector(-85.8f, 4.7f, -4.2f), FVector(1.f, 1.f, 0.88f));
-
-	// Arma provisional: un bloque alargado hasta tener la ballesta/espada
-	WeaponMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Cube.Cube")));
-	WeaponOffset = FTransform(Upright, FVector(27.8f, -2.7f, 4.f), FVector(0.06f, 0.06f, 0.8f));
 }
 
 void UVesnaStanceComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	CrutchProp = CreateProp(CrutchMesh, CrutchOffset);
-	WeaponProp = CreateProp(WeaponMesh, WeaponOffset);
+	ACharacter* Character = Cast<ACharacter>(GetOwner());
+	if (Character && Character->GetMesh()->GetSkeletalMeshAsset())
+	{
+		if (USkeletalMesh* Body = BodyMesh.LoadSynchronous())
+		{
+			// Los materiales que la plantilla puso al maniquí no valen para Vesna
+			Character->GetMesh()->EmptyOverrideMaterials();
+			Character->GetMesh()->SetSkeletalMeshAsset(Body);
+			Character->GetMesh()->SetAnimInstanceClass(UVesnaAnimInstance::StaticClass());
+		}
+	}
+
+	CrutchProp = CreateProp(CrutchMesh, FTransform::Identity);
+	if (CrutchProp && Character)
+	{
+		CrutchProp->SetUsingAbsoluteLocation(true);
+		CrutchProp->SetUsingAbsoluteRotation(true);
+		CrutchProp->SetUsingAbsoluteScale(true);
+		AddTickPrerequisiteComponent(Character->GetMesh());
+	}
+	SwordProp = CreateProp(SwordMesh, FTransform::Identity);
+	CrossbowProp = CreateProp(CrossbowMesh, FTransform::Identity);
+
+	CreateParts(GardenParts, GardenComponents);
+	CreateParts(MerchantParts, MerchantComponents);
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaHuertos")))
+	{
+		Look = EVesnaLook::Gardens;
+	}
 
 	UpdateProps();
+	PlaceWeapons();
 	ApplySpeed();
+}
+
+void UVesnaStanceComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	PlantCrutch();
+	PlaceWeapons();
+	// Hasta que no recupera la muleta no puede correr
+	ApplySpeed();
+}
+
+bool UVesnaStanceComponent::IsHandlingWeapon() const
+{
+	const ACharacter* Character = Cast<ACharacter>(GetOwner());
+	const UVesnaAnimInstance* Anim = Character ? Cast<UVesnaAnimInstance>(Character->GetMesh()->GetAnimInstance()) : nullptr;
+	return Anim && Anim->GetDraw() > 0.01f;
+}
+
+void UVesnaStanceComponent::PlaceWeapons()
+{
+	const ACharacter* Character = Cast<ACharacter>(GetOwner());
+	if (!Character)
+	{
+		return;
+	}
+
+	USkeletalMeshComponent* Body = Character->GetMesh();
+	const UVesnaAnimInstance* Anim = Cast<UVesnaAnimInstance>(Body->GetAnimInstance());
+	const USkeletalMesh* Mesh = Body->GetSkeletalMeshAsset();
+	for (const EVesnaWeapon Each : { EVesnaWeapon::Sword, EVesnaWeapon::Crossbow })
+	{
+		UStaticMeshComponent* Prop = Each == EVesnaWeapon::Sword ? SwordProp : CrossbowProp;
+		if (!Prop)
+		{
+			continue;
+		}
+
+		const bool bInHand = Anim && Anim->GetWeapon() == Each && VesnaGait::DrawPhases(Anim->GetDraw()).bInHand;
+		const FName Socket = bInHand ? HandSocket : FName(TEXT("spine_03"));
+		if (Prop->GetAttachSocketName() != Socket)
+		{
+			Prop->AttachToComponent(Body, FAttachmentTransformRules::KeepRelativeTransform, Socket);
+		}
+		const FQuat Grip = UVesnaAnimInstance::HandFrame(Mesh, true);
+		Prop->SetRelativeTransform(bInHand
+			? FTransform(Grip, Grip.RotateVector(GripOffset))
+			: VesnaGait::Sheath(Each).GetRelativeTransform(UVesnaAnimInstance::RefTransform(Mesh, Socket)));
+		Prop->SetVisibility(Look == EVesnaLook::Merchant);
+	}
+}
+
+void UVesnaStanceComponent::PlantCrutch()
+{
+	const ACharacter* Character = Cast<ACharacter>(GetOwner());
+	if (!CrutchProp || !Character || !CrutchProp->IsVisible())
+	{
+		return;
+	}
+
+	const UVesnaAnimInstance* Anim = Cast<UVesnaAnimInstance>(Character->GetMesh()->GetAnimInstance());
+	if (!Anim)
+	{
+		return;
+	}
+
+	// En SM_MuletaVesna el mango queda a 90 cm del origen y la contera a -4.3
+	constexpr float HandleZ = 90.f;
+	constexpr float MeshLength = 94.3f;
+
+	// En la mano va acortada; bajo la axila (modo arma) se alarga hasta ella
+	const USkeletalMeshComponent* Body = Character->GetMesh();
+	const FVesnaTargets& Targets = Anim->GetTargets();
+	const FQuat Grip = UVesnaAnimInstance::HandFrame(Body->GetSkeletalMeshAsset(), true);
+	const FVector Hand = Body->GetSocketTransform(HandSocket).TransformPosition(Grip.RotateVector(GripOffset));
+	const FVector Armpit = Body->GetComponentTransform().TransformPosition(
+		Body->GetSocketTransform(TEXT("upperarm_l"), RTS_Component).GetLocation() + VesnaGait::ArmpitOffset);
+	const FVector Handover = Body->GetComponentTransform().TransformPosition(Targets.Handover);
+	const FVector Top = Targets.Transfer > 0.f ? FMath::Lerp(Handover, Armpit, Targets.Transfer) : Hand;
+	const FVector Tip = Body->GetComponentTransform().TransformPosition(Targets.CrutchTip);
+	const FVector Axis = (Top - Tip).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	const float Stretch = FMath::Clamp(static_cast<float>(FVector::Dist(Top, Tip)) / MeshLength, 0.8f, 1.55f);
+	const FQuat Rotation = FRotationMatrix::MakeFromZY(Axis, Character->GetActorForwardVector()).ToQuat();
+
+	CrutchProp->SetWorldTransform(FTransform(Rotation, Top - Axis * HandleZ * Stretch, FVector(1.f, 1.f, Stretch)));
 }
 
 void UVesnaStanceComponent::SetStance(EVesnaStance NewStance)
 {
-	if (Stance == NewStance)
+	// A los 18, en los huertos, no tiene armas
+	if (Stance == NewStance || (NewStance == EVesnaStance::Combat && Look == EVesnaLook::Gardens))
 	{
 		return;
 	}
@@ -55,7 +178,7 @@ void UVesnaStanceComponent::SetStance(EVesnaStance NewStance)
 	if (GEngine && HasBegunPlay())
 	{
 		const TCHAR* Message = Stance == EVesnaStance::Combat
-			? TEXT("Modo combate: arma en mano, no puedes correr")
+			? (Weapon == EVesnaWeapon::Sword ? TEXT("Espada: no puedes correr") : TEXT("Ballesta: no puedes correr"))
 			: TEXT("Modo movimiento: muleta en mano, puedes correr");
 		GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 2.5f, FColor::White, Message);
 	}
@@ -64,6 +187,16 @@ void UVesnaStanceComponent::SetStance(EVesnaStance NewStance)
 void UVesnaStanceComponent::ToggleStance()
 {
 	SetStance(Stance == EVesnaStance::Movement ? EVesnaStance::Combat : EVesnaStance::Movement);
+}
+
+void UVesnaStanceComponent::DrawWeapon(EVesnaWeapon NewWeapon)
+{
+	if (Look == EVesnaLook::Gardens)
+	{
+		return;
+	}
+	Weapon = NewWeapon;
+	SetStance(EVesnaStance::Combat);
 }
 
 void UVesnaStanceComponent::SetWantsToRun(bool bNewWantsToRun)
@@ -79,7 +212,7 @@ float UVesnaStanceComponent::GetTargetSpeed() const
 		return CombatWalkSpeed;
 	}
 
-	return bWantsToRun ? CrutchRunSpeed : CrutchWalkSpeed;
+	return IsRunning() ? CrutchRunSpeed : CrutchWalkSpeed;
 }
 
 void UVesnaStanceComponent::BindInput(UEnhancedInputComponent* Input)
@@ -91,18 +224,26 @@ void UVesnaStanceComponent::BindInput(UEnhancedInputComponent* Input)
 	{
 		RunAction = NewObject<UInputAction>(this, TEXT("IA_VesnaRun"));
 		ToggleStanceAction = NewObject<UInputAction>(this, TEXT("IA_VesnaToggleStance"));
+		SwordAction = NewObject<UInputAction>(this, TEXT("IA_VesnaSword"));
+		CrossbowAction = NewObject<UInputAction>(this, TEXT("IA_VesnaCrossbow"));
 		MappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Vesna"));
 
 		MappingContext->MapKey(RunAction, EKeys::LeftShift);
 		MappingContext->MapKey(RunAction, EKeys::Gamepad_LeftThumbstick);
 		MappingContext->MapKey(ToggleStanceAction, EKeys::Q);
 		MappingContext->MapKey(ToggleStanceAction, EKeys::Gamepad_FaceButton_Top);
+		MappingContext->MapKey(SwordAction, EKeys::One);
+		MappingContext->MapKey(SwordAction, EKeys::Gamepad_DPad_Left);
+		MappingContext->MapKey(CrossbowAction, EKeys::Two);
+		MappingContext->MapKey(CrossbowAction, EKeys::Gamepad_DPad_Right);
 	}
 
 	Input->BindAction(RunAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::StartRunning);
 	Input->BindAction(RunAction, ETriggerEvent::Completed, this, &UVesnaStanceComponent::StopRunning);
 	Input->BindAction(RunAction, ETriggerEvent::Canceled, this, &UVesnaStanceComponent::StopRunning);
 	Input->BindAction(ToggleStanceAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::ToggleStance);
+	Input->BindAction(SwordAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::DrawSword);
+	Input->BindAction(CrossbowAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::DrawCrossbow);
 }
 
 void UVesnaStanceComponent::ApplySpeed()
@@ -113,16 +254,52 @@ void UVesnaStanceComponent::ApplySpeed()
 	}
 }
 
-void UVesnaStanceComponent::UpdateProps()
+void UVesnaStanceComponent::SetLook(EVesnaLook NewLook)
 {
-	if (CrutchProp)
+	Look = NewLook;
+	UpdateProps();
+}
+
+void UVesnaStanceComponent::CreateParts(const TArray<TSoftObjectPtr<USkeletalMesh>>& Meshes, TArray<TObjectPtr<USkeletalMeshComponent>>& Out)
+{
+	const ACharacter* Character = Cast<ACharacter>(GetOwner());
+	if (!Character)
 	{
-		CrutchProp->SetVisibility(Stance == EVesnaStance::Movement);
+		return;
 	}
 
-	if (WeaponProp)
+	for (const TSoftObjectPtr<USkeletalMesh>& Mesh : Meshes)
 	{
-		WeaponProp->SetVisibility(Stance == EVesnaStance::Combat);
+		USkeletalMesh* Loaded = Mesh.LoadSynchronous();
+		if (!Loaded)
+		{
+			continue;
+		}
+
+		USkeletalMeshComponent* Component = NewObject<USkeletalMeshComponent>(GetOwner());
+		Component->SetSkeletalMeshAsset(Loaded);
+		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Component->SetupAttachment(Character->GetMesh());
+		Component->RegisterComponent();
+		Component->SetLeaderPoseComponent(Character->GetMesh());
+		Out.Add(Component);
+	}
+}
+
+void UVesnaStanceComponent::UpdateProps()
+{
+	for (USkeletalMeshComponent* Component : GardenComponents)
+	{
+		Component->SetVisibility(Look == EVesnaLook::Gardens);
+	}
+	for (USkeletalMeshComponent* Component : MerchantComponents)
+	{
+		Component->SetVisibility(Look == EVesnaLook::Merchant);
+	}
+
+	if (Look == EVesnaLook::Gardens && Stance == EVesnaStance::Combat)
+	{
+		SetStance(EVesnaStance::Movement);
 	}
 }
 

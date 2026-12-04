@@ -8,12 +8,13 @@
 ## Decidido ✅
 
 ### Personaje — Vesna (malla base)
-- **Free Pack - Female Base Mesh** — PolyOne Studio (gratis).
-  https://stlfinder.com/model/whale/6148880
-- Sin animaciones propias — se retargetizan desde Mixamo (andar,
-  correr con muletas, combate con ballesta/espada).
-- Pendiente: vestuario, ajuste de la pierna (amputación) y prop de la
-  muleta/bastón — sin candidato todavía, probablemente a medida.
+- **Universal Base Characters** y **Modular Character Outfits - Fantasy** —
+  Quaternius (versiones Standard gratuitas, CC0). Sustituyen a la malla de
+  PolyOne Studio considerada antes. Montaje: `Tools/adaptar_vesna.py`.
+  https://quaternius.com
+- Las animaciones son propias, calculadas por código (Mixamo se probó
+  y se rechazó). Ver `design/vesna-modelo-y-animacion.md`.
+- Vestuario, amputación, mochila, armas y bestiario: construidos por el script.
 
 ### Bestiario — Hurgadores / Ecoraños / Lindesombra
 - **Ultimate Monsters Pack** — Quaternius (gratis, CC0).
@@ -88,8 +89,7 @@
 - **Castle Kit** — Kenney (gratis, CC0).
   https://opengameart.org/content/castle-kit
 - 75+ objetos (murallas, torres, puertas, armas de asedio).
-- **Autor distinto a Quaternius** (único caso además de la malla base
-  de Vesna) — se aceptó porque no existe ningún pack equivalente de
+- **Autor distinto a Quaternius** (caso poco habitual) — se aceptó porque no existe ningún pack equivalente de
   Quaternius y el estilo flat-shaded es compatible con el resto.
 
 ### Prop — Fantasy Props MegaKit (armas y objetos varios)
@@ -154,6 +154,6 @@ autor, misma paleta y nivel de detalle) siempre que fue posible, en
 vez de mezclar varias fuentes con estéticas distintas — esto surgió
 tras comparar la aldea pesquera (pack de otro autor) con la aldea
 medieval y notar que desentonaba visualmente. Las únicas piezas que
-no son de Quaternius (malla base de Vesna, caballos de Amir, muelles
+no son de Quaternius (caballos de Amir, muelles
 de loafbrr) se tratan como base de forma/animación a reskinear, no
 como assets finales tal cual.

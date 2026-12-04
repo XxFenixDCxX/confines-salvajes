@@ -1,0 +1,154 @@
+// Confines Salvajes
+
+#pragma once
+
+#include "CoreMinimal.h"
+
+/**
+ *  Las marchas de Vesna, que solo tiene la pierna izquierda.
+ *  Modo movimiento: muleta en la mano derecha (reposo, andar, correr).
+ *  Modo arma: muleta bajo la axila izquierda y arma en la derecha (reposo, andar).
+ *  Todo en el espacio de la malla del maniquí: +Y delante, +X izquierda, +Z arriba, suelo en Z = 0.
+ */
+
+/** Armas que Vesna lleva a la espalda de mercader */
+enum class EVesnaWeapon : uint8
+{
+	Sword,
+	Crossbow
+};
+
+/** Entrada del cálculo */
+struct FVesnaGaitState
+{
+	/** Fase 0..1 del ciclo. 0 = el pie toca el suelo por delante */
+	float Phase = 0.f;
+	/** 0 = reposo, 1 = en marcha */
+	float Move = 0.f;
+	/** 0 = andar, 1 = correr (solo con la muleta en la mano) */
+	float Run = 0.f;
+	/** Gesto de sacar el arma: 0 = muleta en la mano derecha, 1 = arma en guardia. Ver VesnaGait::DrawPhases */
+	float Draw = 0.f;
+	/** Arma que está sacando, empuñando o guardando */
+	EVesnaWeapon Weapon = EVesnaWeapon::Sword;
+	/** 0 = en el suelo, 1 = en el aire */
+	float Air = 0.f;
+	/** Reloj para la respiración y los cambios de peso (s) */
+	float Time = 0.f;
+
+	/** Cuánto ha pasado el cuerpo a la postura de combate */
+	float Body() const { return FMath::Clamp(Draw / 0.4f, 0.f, 1.f); }
+
+	/** Distancia que recorre el cuerpo en un ciclo de cada marcha (cm) */
+	float WalkStride = 105.f;
+	float RunStride = 210.f;
+	float CombatStride = 125.f;
+	/** Acorta los pasos al arrancar y frenar */
+	float StrideScale = 1.f;
+
+	/** Zancada que corresponde a la mezcla actual: la fase avanza con ella */
+	float CurrentStride() const
+	{
+		return StrideScale * FMath::Lerp(FMath::Lerp(WalkStride, RunStride, Run), CombatStride, Body());
+	}
+};
+
+/** Salida: lo que la pose tiene que cumplir */
+struct FVesnaTargets
+{
+	FVector PelvisOffset = FVector::ZeroVector;
+	/** Grados. Positivo: inclinado hacia delante / hacia su izquierda / hombro izquierdo delante */
+	float PelvisPitch = 0.f, PelvisRoll = 0.f, PelvisYaw = 0.f;
+	float SpinePitch = 0.f, SpineRoll = 0.f, SpineYaw = 0.f;
+	/** Positivo: mira hacia abajo / hacia su izquierda */
+	float HeadPitch = 0.f, HeadYaw = 0.f;
+	/** Cuánto sube cada hombro al cargar peso en la muleta (grados) */
+	float HikeRight = 0.f, HikeLeft = 0.f;
+
+	/** Tobillo izquierdo */
+	FVector Ankle = FVector(9.f, 0.f, 8.1f);
+	/** Positivo: punta del pie hacia abajo */
+	float FootPitch = 0.f;
+	/** Doblez de los dedos para que sigan apoyados al levantar el talón */
+	float ToeBend = 0.f;
+
+	/** Muñón derecho: positivo hacia delante / hacia fuera (grados) */
+	float StumpFlex = 0.f, StumpAbduct = 0.f;
+
+	/** Muleta: punto de apoyo, y punto donde la agarra la mano derecha en modo movimiento */
+	FVector CrutchTip = FVector(-30.f, 10.f, 0.f);
+	FVector CrutchGrip = FVector(-27.f, 5.f, 87.f);
+
+	/** Muñeca izquierda en modo movimiento (brazo libre) */
+	FVector FreeHand = FVector(27.f, 2.f, 88.f);
+
+	/** Modo arma: centro del puño derecho y dirección de la hoja */
+	FVector WeaponGrip = FVector(-24.f, 26.f, 106.f);
+	FVector WeaponDir = FVector(0.1f, 0.55f, 0.83f);
+
+	/** 0 = postura con la muleta en la mano, 1 = postura de combate */
+	float Combat = 0.f;
+
+	/** Fases del gesto de sacar el arma, de 0 a 1 cada una */
+	float Carry = 0.f, Transfer = 0.f, Reach = 0.f, Present = 0.f;
+	EVesnaWeapon Weapon = EVesnaWeapon::Sword;
+	/** Punto delante del cuerpo donde la muleta cambia de mano */
+	FVector Handover = FVector::ZeroVector;
+};
+
+/** Momentos del gesto de sacar el arma (se recorre al revés para guardarla) */
+struct FVesnaDrawPhases
+{
+	/** La derecha lleva la muleta delante y la izquierda la toma */
+	float Carry;
+	/** La izquierda sube la muleta bajo la axila */
+	float Transfer;
+	/** La derecha va a la espalda */
+	float Reach;
+	/** La derecha trae el arma hasta la guardia */
+	float Present;
+	bool bInHand;
+};
+
+namespace VesnaGait
+{
+	/** Altura del tobillo sobre el suelo con el pie plano, en la malla de Vesna (cm) */
+	constexpr float AnkleHeight = 7.1f;
+	/** Distancia entre el punto de agarre y la contera de la muleta en la mano (cm) */
+	constexpr float CrutchLength = 87.f;
+	/** Axila izquierda respecto al hueso upperarm_l, en el espacio de la malla */
+	inline const FVector ArmpitOffset(0.5f, 0.5f, -7.f);
+
+	/** Valor de Draw a partir del cual el arma está en la mano y no en la espalda */
+	constexpr float DrawGrab = 0.68f;
+	/** Valor de Draw con la derecha aún delante: ahí se puede cambiar de arma sin saltos */
+	constexpr float DrawSwitch = 0.36f;
+	/** Segundos que dura sacar o guardar un arma */
+	constexpr float DrawTime = 1.f;
+
+	CONFINESSALVAJES_API FVesnaDrawPhases DrawPhases(float Draw);
+
+	/**
+	 *  Dónde va cada arma a la espalda: punto de agarre y marco de la mano al cogerla, en la pose de referencia
+	 *  de la malla. Los modelos de las armas tienen ese marco como propio (Tools/adaptar_vesna.py)
+	 */
+	CONFINESSALVAJES_API FTransform Sheath(EVesnaWeapon Weapon);
+	inline const FVector SwordSheathGrip(-20.f, -23.6f, 159.8f);
+	inline const FVector CrossbowSheathGrip(-24.5f, -19.f, 128.f);
+
+	/** Fracción del ciclo que cada apoyo pasa en el suelo, según la marcha */
+	constexpr float WalkDuty = 0.6f;
+	constexpr float RunFootDuty = 0.3f;
+	constexpr float RunCrutchDuty = 0.28f;
+	constexpr float CombatDuty = 0.56f;
+	/** Momento en que la contera toca el suelo */
+	constexpr float CrutchStrike = 0.45f;
+
+	/**
+	 *  Recorrido de un apoyo. Offset: posición delante/detrás respecto al centro (cm). Swing: -1 en apoyo, 0..1 en el aire.
+	 *  Follow: cuánto sigue de largo el apoyo al levantarse y antes de pisar
+	 */
+	CONFINESSALVAJES_API void Contact(float Phase, float StrikePhase, float Stride, float Duty, float Follow, float& Offset, float& Swing);
+
+	CONFINESSALVAJES_API FVesnaTargets Evaluate(const FVesnaGaitState& State);
+}

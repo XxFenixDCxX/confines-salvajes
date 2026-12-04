@@ -4,11 +4,14 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Vesna/VesnaGait.h"
 #include "VesnaStanceComponent.generated.h"
 
 class UEnhancedInputComponent;
 class UInputAction;
 class UInputMappingContext;
+class USkeletalMesh;
+class USkeletalMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -20,6 +23,16 @@ enum class EVesnaStance : uint8
 	Movement	UMETA(DisplayName = "Movimiento (muleta)"),
 	/** Arma: solo puede andar */
 	Combat		UMETA(DisplayName = "Combate (arma)")
+};
+
+/** Aspecto de Vesna según el momento de la historia */
+UENUM(BlueprintType)
+enum class EVesnaLook : uint8
+{
+	/** 18 años, en los huertos: delantal, sin mochila ni bestiario */
+	Gardens		UMETA(DisplayName = "Huertos (18)"),
+	/** 20 años: mochila, bestiario, espada y ballesta a la espalda */
+	Merchant	UMETA(DisplayName = "Mercader (20)")
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnVesnaStanceChanged, EVesnaStance, NewStance);
@@ -44,6 +57,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Vesna")
 	void ToggleStance();
 
+	/** Elige un arma y la saca (si ya empuñaba la otra, la cambia) */
+	void DrawWeapon(EVesnaWeapon NewWeapon);
+
+	/** Arma elegida: la que saca al pasar a modo combate */
+	EVesnaWeapon GetWeapon() const { return Weapon; }
+
+	UFUNCTION(BlueprintCallable, Category = "Vesna")
+	void SetLook(EVesnaLook NewLook);
+
+	UFUNCTION(BlueprintPure, Category = "Vesna")
+	EVesnaLook GetLook() const { return Look; }
+
 	/** Indica si el jugador está pidiendo correr (botón mantenido) */
 	UFUNCTION(BlueprintCallable, Category = "Vesna")
 	void SetWantsToRun(bool bNewWantsToRun);
@@ -55,7 +80,10 @@ public:
 	bool CanRun() const { return Stance == EVesnaStance::Movement; }
 
 	UFUNCTION(BlueprintPure, Category = "Vesna")
-	bool IsRunning() const { return bWantsToRun && CanRun(); }
+	bool IsRunning() const { return bWantsToRun && CanRun() && !IsHandlingWeapon(); }
+
+	/** Todavía tiene el arma o la muleta a medio cambiar */
+	bool IsHandlingWeapon() const;
 
 	/** Velocidad máxima que corresponde al estado actual */
 	UFUNCTION(BlueprintPure, Category = "Vesna")
@@ -72,15 +100,39 @@ public:
 
 	/** Velocidad andando con la muleta (cm/s) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Velocidad", meta = (ClampMin = 0))
-	float CrutchWalkSpeed = 250.f;
+	float CrutchWalkSpeed = 110.f;
 
 	/** Velocidad corriendo con la muleta (cm/s) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Velocidad", meta = (ClampMin = 0))
-	float CrutchRunSpeed = 500.f;
+	float CrutchRunSpeed = 380.f;
 
 	/** Velocidad con el arma en la mano (cm/s) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Velocidad", meta = (ClampMin = 0))
-	float CombatWalkSpeed = 200.f;
+	float CombatWalkSpeed = 160.f;
+
+	/** Distancia que avanza Vesna en un ciclo de andar con la muleta (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Animación", meta = (ClampMin = 20))
+	float CrutchStride = 105.f;
+
+	/** Distancia por ciclo corriendo con la muleta (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Animación", meta = (ClampMin = 20))
+	float CrutchRunStride = 210.f;
+
+	/** Distancia por ciclo avanzando con el arma (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Animación", meta = (ClampMin = 20))
+	float CombatStride = 125.f;
+
+	/** Cuerpo y ropa comunes a los dos aspectos (Tools/adaptar_vesna.py) */
+	UPROPERTY(EditAnywhere, Category = "Vesna|Cuerpo")
+	TSoftObjectPtr<USkeletalMesh> BodyMesh;
+
+	/** Piezas que solo lleva en los huertos; siguen la pose del cuerpo */
+	UPROPERTY(EditAnywhere, Category = "Vesna|Cuerpo")
+	TArray<TSoftObjectPtr<USkeletalMesh>> GardenParts;
+
+	/** Piezas que lleva de mercader; siguen la pose del cuerpo */
+	UPROPERTY(EditAnywhere, Category = "Vesna|Cuerpo")
+	TArray<TSoftObjectPtr<USkeletalMesh>> MerchantParts;
 
 	/** Hueso o socket de la mano donde se coloca el objeto */
 	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
@@ -90,47 +142,74 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
 	TSoftObjectPtr<UStaticMesh> CrutchMesh;
 
-	/** Malla del arma (de momento, un bloque provisional) */
+	/** Espada y ballesta: la misma malla a la espalda y en la mano */
 	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
-	TSoftObjectPtr<UStaticMesh> WeaponMesh;
+	TSoftObjectPtr<UStaticMesh> SwordMesh;
 
-	/** Ajuste de la muleta respecto a la mano */
 	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
-	FTransform CrutchOffset;
+	TSoftObjectPtr<UStaticMesh> CrossbowMesh;
 
-	/** Ajuste del arma respecto a la mano */
+	/** Punto de agarre en el marco de la mano (X: contra los nudillos, Y: palma, Z: pulgar en la derecha) */
 	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
-	FTransform WeaponOffset;
+	FVector GripOffset = FVector(-4.9f, 3.3f, 1.7f);
 
 protected:
 
 	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
 
 	void ApplySpeed();
+	void CreateParts(const TArray<TSoftObjectPtr<USkeletalMesh>>& Meshes, TArray<TObjectPtr<USkeletalMeshComponent>>& Out);
 	void UpdateProps();
+	/** Orienta la muleta desde la mano o la axila hasta el punto de apoyo que marca la animación */
+	void PlantCrutch();
+	/** Pone cada arma en la mano o en la espalda según el gesto */
+	void PlaceWeapons();
 	UStaticMeshComponent* CreateProp(const TSoftObjectPtr<UStaticMesh>& Mesh, const FTransform& Offset);
 
+	void DrawSword() { DrawWeapon(EVesnaWeapon::Sword); }
+	void DrawCrossbow() { DrawWeapon(EVesnaWeapon::Crossbow); }
 	void StartRunning() { SetWantsToRun(true); }
 	void StopRunning() { SetWantsToRun(false); }
 
 	UPROPERTY(VisibleAnywhere, Category = "Vesna")
 	EVesnaStance Stance = EVesnaStance::Movement;
 
+	UPROPERTY(EditAnywhere, Category = "Vesna|Cuerpo")
+	EVesnaLook Look = EVesnaLook::Merchant;
+
 	bool bWantsToRun = false;
+
+	EVesnaWeapon Weapon = EVesnaWeapon::Sword;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USkeletalMeshComponent>> GardenComponents;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USkeletalMeshComponent>> MerchantComponents;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> CrutchProp;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UStaticMeshComponent> WeaponProp;
+	TObjectPtr<UStaticMeshComponent> SwordProp;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> CrossbowProp;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> RunAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> ToggleStanceAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> SwordAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> CrossbowAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputMappingContext> MappingContext;
