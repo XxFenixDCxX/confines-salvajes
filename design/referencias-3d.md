@@ -1,8 +1,8 @@
 # Confines Salvajes — Referencias de assets 3D
 
-> Estado: **7 categorías decididas** (revisadas y aprobadas en chat), el
-> resto sigue abierto. Estilo objetivo: **3D low-poly/estilizado**, no
-> realista. Resumen visual también disponible en el dashboard
+> Estado: **11 categorías decididas** (revisadas y aprobadas en chat),
+> Bracemar sigue abierto. Estilo objetivo: **3D low-poly/estilizado**,
+> no realista. Resumen visual también disponible en el dashboard
 > (`docs/index.html`, sección "Referencias visuales").
 
 ## Decidido ✅
@@ -67,6 +67,55 @@
 - 110+ modelos (árboles, rocas, plantas), sin animaciones.
 - También sirve como vegetación transversal para otros distritos.
 
+### Entorno — Caldamina (minas)
+- **LowPoly Modular Dungeon Pack** — Quaternius (gratis, CC0).
+  https://quaternius.itch.io/lowpoly-modular-dungeon-pack
+- Más de 45 assets modulares (muros, puertas, antorchas, barriles),
+  sin animaciones — entorno estático. Misma familia visual que el
+  resto.
+
+### Entorno — Altiplana
+- **LowPoly Crops Pack** — Quaternius (gratis, CC0).
+  https://opengameart.org/content/lowpoly-crops-pack
+  (descarga directa en OpenGameArt, no pasa por itch.io)
+- Más de 100 modelos de cultivos, cada uno en 5 etapas de
+  crecimiento.
+- **+ LowPoly Farm Buildings** — Quaternius (gratis, CC0).
+  https://quaternius.itch.io/lowpoly-farm-buildings
+- 13 edificios de granja. Misma familia visual que el resto.
+
+### Entorno — La Ciudadela
+- **Castle Kit** — Kenney (gratis, CC0).
+  https://opengameart.org/content/castle-kit
+- 75+ objetos (murallas, torres, puertas, armas de asedio).
+- **Autor distinto a Quaternius** (único caso además de la malla base
+  de Vesna) — se aceptó porque no existe ningún pack equivalente de
+  Quaternius y el estilo flat-shaded es compatible con el resto.
+
+### Prop — Fantasy Props MegaKit (armas y objetos varios)
+- **Fantasy Props MegaKit** — Quaternius (gratis, CC0).
+  https://quaternius.itch.io/fantasy-props-megakit
+- Más de 200 props medievales: armas, herramientas, verduras,
+  pociones, puestos de mercado, cofres, muebles y más — pack
+  transversal para equipar interiores/combate en varios distritos.
+- No incluye un modelo de muleta/bastón (se comprobó) — ver la
+  entrada de la muleta de Vesna más abajo.
+
+### Prop — Muleta/bastón de Vesna
+- **Modelado a medida** (concept mesh propio, no viene de ningún
+  pack de terceros): `design/assets/muleta-vesna-concept.obj` (+
+  `.mtl`).
+- Un bastón tosco e improvisado, no una muleta médica sofisticada
+  (encaja con el distrito más pobre y con que "se lo fabricó ella
+  misma"): palo de madera con una torcedura natural (no es un tubo
+  perfecto), zona de agarre envuelta en cuerda/cuero, contera de
+  metal reciclado abajo y un mango sencillo en forma de "T" arriba.
+- Geometría octogonal low-poly (259 vértices, 272 caras), separada en
+  3 grupos de material (`madera_reciclada`, `cuero_cuerda`,
+  `metal_reciclado`) listos para texturizar o riguear en
+  Blender/Unreal. Pensado como blockout — el fuste atraviesa el mango
+  en T sin boolean limpio, a refinar a mano si hace falta.
+
 ## Visores 3D en el dashboard
 
 El dashboard (`docs/index.html`, sección "Referencias visuales") incrusta
@@ -79,15 +128,12 @@ pack hasta que aparezca una.
 
 ## Pendiente de decidir
 
-- **Caldamina** (minas): sin enlaces confirmados todavía.
-- **Altiplana**: sin enlaces confirmados todavía.
-- **La Ciudadela**: necesita leer "elite" frente a la pobreza de las
-  aldeas — sin enlaces confirmados todavía.
-- **Bracemar** (tentáculos): no hay candidato gratuito claro — buscar
-  específicamente "tentacle creature low poly" cuando toque esta fase.
-- **Muleta/bastón de Vesna**: no hay ningún modelo con estética de
-  fantasía low-poly ya hecho — probablemente modelado a medida (es un
-  prop simple, viable incluso para alguien novato en 3D).
+- **Bracemar** (tentáculos): no hay ningún candidato gratuito con
+  estética low-poly/flat-shaded que encaje con el resto — todo lo
+  encontrado es o bien realista/hiperdetallado (estilo Lovecraft) o
+  de pago. No se ha confirmado que el propio Ultimate Monsters Pack
+  de Quaternius incluya uno. Opción sobre la mesa: modelarlo a medida
+  con la misma técnica que la muleta de Vesna.
 
 ## Notas de coherencia visual
 

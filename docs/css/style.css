@@ -629,7 +629,14 @@ main {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
   border-top: 1px dashed var(--ink-700);
+}
+
+.asset-card__enlaces {
+  display: flex;
+  gap: 0.75rem;
 }
 
 .asset-card__precio {

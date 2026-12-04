@@ -1,0 +1,16 @@
+# Materiales de concepto - colores planos de referencia
+newmtl madera_reciclada
+Kd 0.47 0.33 0.19
+Ka 0.1 0.1 0.1
+Ks 0.05 0.05 0.05
+
+newmtl cuero_cuerda
+Kd 0.62 0.49 0.30
+Ka 0.1 0.1 0.1
+Ks 0.02 0.02 0.02
+
+newmtl metal_reciclado
+Kd 0.55 0.55 0.58
+Ka 0.1 0.1 0.1
+Ks 0.3 0.3 0.3
+
