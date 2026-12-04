@@ -9,6 +9,7 @@
 - **Género / premisa**: RPG de acción/aventura narrativo. Mundo dominado por monstruos, dividido en distritos controlados a distancia por la Ciudadela. Vesna, mercader tullida del distrito más pobre, recopila un bestiario mientras descubre que los monstruos son una herramienta de control, no una plaga natural. Ver `design/historia.md` para el documento completo.
 - **Plataformas objetivo**: Windows (confirmado). [resto por confirmar]
 - **Desarrollo**: principalmente en MacBook Air M1; sincronizado vía GitHub + Git LFS con una torre Windows para builds/pruebas en esa plataforma.
+- **Estilo/género de juego**: 3D estilizado/low-poly, tercera persona, por zonas (un nivel por distrito, no mundo abierto continuo). Punto de partida: el Third Person Template de Unreal. Mecánica central: Vesna no puede correr con un arma en la mano, pero sí con el bastón/muletas que fabricó ella misma (modo combate vs. modo movimiento). Ver `design/referencias-3d.md` para candidatos de assets 3D (personaje, bestiario, entornos).
 
 ## Estructura del repo
 ```
