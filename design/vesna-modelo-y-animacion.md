@@ -68,9 +68,20 @@
 1. Mantener los nombres de hueso del maniquí; si no, adaptar `VesnaAnimInstance`.
 2. Reajustar medidas: tobillo, pivotes de talón y almohadilla (`PlaceFoot`),
    `CrutchLength`, `ArmpitOffset`, `GripOffset`, posiciones de manos.
-3. Revisar la muleta definitiva: la misma malla se acorta en la mano y se estira
-   en la axila; en modo arma convendría una pieza o mecanismo propio.
+3. Muleta: las dos piezas telescópicas miden 87 cm plegadas (`CrutchLength`);
+   revisar el vástago (`Tools/muleta_telescopica.py`) si cambia la altura de la axila.
 4. Capturar y revisar: `Tools/captura_vesna.py`.
+
+## Muleta telescópica (aprobada, 2026-12-05)
+- Elegida por el usuario frente a una muleta de axila fija de una pieza.
+- `Tools/muleta_telescopica.py` parte el OBJ en `MuletaBaja` (contera, fuste, collar
+  y cuña) y `MuletaAlta` (travesaño en T y vástago con agarre de cuerda);
+  `Tools/importar_muleta.py` las deja en `/Game/Vesna/Props/Telescopica`.
+- `PlantCrutch` pone la baja desde la contera y la alta desde la mano o la axila,
+  las dos a escala fija: el vástago desliza (~35–43 cm fuera en guardia).
+- El apoyo de la axila se acercó 3 cm al cuerpo (`ArmpitOffset`): antes la parte
+  alta quedaba dentro del brazo.
+- La cuña es decorativa (sin animación de ponerla).
 
 ## Mejorable
 - Codo derecho al correr: ajustado (menos rebote de cadera y vuelco del tronco, la

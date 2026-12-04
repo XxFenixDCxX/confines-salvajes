@@ -36,7 +36,13 @@ UVesnaStanceComponent::UVesnaStanceComponent()
 	};
 	SwordMesh = Prop(TEXT("Espada"));
 	CrossbowMesh = Prop(TEXT("Ballesta"));
-	CrutchMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Vesna/Props/SM_MuletaVesna.SM_MuletaVesna")));
+	const auto Crutch = [](const TCHAR* Name)
+	{
+		return TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(FString::Printf(
+			TEXT("/Game/Vesna/Props/Telescopica/%s/SM_Vesna_%s/StaticMeshes/SM_Vesna_%s.SM_Vesna_%s"), Name, Name, Name, Name)));
+	};
+	CrutchMesh = Crutch(TEXT("MuletaBaja"));
+	CrutchTopMesh = Crutch(TEXT("MuletaAlta"));
 }
 
 void UVesnaStanceComponent::BeginPlay()
@@ -56,11 +62,18 @@ void UVesnaStanceComponent::BeginPlay()
 	}
 
 	CrutchProp = CreateProp(CrutchMesh, FTransform::Identity);
-	if (CrutchProp && Character)
+	CrutchTopProp = CreateProp(CrutchTopMesh, FTransform::Identity);
+	for (UStaticMeshComponent* Piece : { CrutchProp.Get(), CrutchTopProp.Get() })
 	{
-		CrutchProp->SetUsingAbsoluteLocation(true);
-		CrutchProp->SetUsingAbsoluteRotation(true);
-		CrutchProp->SetUsingAbsoluteScale(true);
+		if (Piece)
+		{
+			Piece->SetUsingAbsoluteLocation(true);
+			Piece->SetUsingAbsoluteRotation(true);
+			Piece->SetUsingAbsoluteScale(true);
+		}
+	}
+	if (Character)
+	{
 		AddTickPrerequisiteComponent(Character->GetMesh());
 	}
 	SwordProp = CreateProp(SwordMesh, FTransform::Identity);
@@ -130,7 +143,7 @@ void UVesnaStanceComponent::PlaceWeapons()
 void UVesnaStanceComponent::PlantCrutch()
 {
 	const ACharacter* Character = Cast<ACharacter>(GetOwner());
-	if (!CrutchProp || !Character || !CrutchProp->IsVisible())
+	if (!CrutchProp || !CrutchTopProp || !Character || !CrutchProp->IsVisible())
 	{
 		return;
 	}
@@ -141,11 +154,13 @@ void UVesnaStanceComponent::PlantCrutch()
 		return;
 	}
 
-	// En SM_MuletaVesna el mango queda a 90 cm del origen y la contera a -4.3
+	// En las dos piezas (Tools/muleta_telescopica.py) el mango queda a 90 cm del origen y la contera a -4.3
 	constexpr float HandleZ = 90.f;
-	constexpr float MeshLength = 94.3f;
+	constexpr float TipZ = -4.3f;
+	// Plegada mide lo justo para la mano; las piezas nunca cambian de tamaño
+	constexpr float Scale = VesnaGait::CrutchLength / (HandleZ - TipZ);
 
-	// En la mano va acortada; bajo la axila (modo arma) se alarga hasta ella
+	// Es telescópica: la parte baja va con la contera y la alta, con el travesaño, sigue a la mano o a la axila
 	const USkeletalMeshComponent* Body = Character->GetMesh();
 	const FVesnaTargets& Targets = Anim->GetTargets();
 	const FQuat Grip = UVesnaAnimInstance::HandFrame(Body->GetSkeletalMeshAsset(), true);
@@ -156,10 +171,11 @@ void UVesnaStanceComponent::PlantCrutch()
 	const FVector Top = Targets.Transfer > 0.f ? FMath::Lerp(Handover, Armpit, Targets.Transfer) : Hand;
 	const FVector Tip = Body->GetComponentTransform().TransformPosition(Targets.CrutchTip);
 	const FVector Axis = (Top - Tip).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-	const float Stretch = FMath::Clamp(static_cast<float>(FVector::Dist(Top, Tip)) / MeshLength, 0.8f, 1.55f);
 	const FQuat Rotation = FRotationMatrix::MakeFromZY(Axis, Character->GetActorForwardVector()).ToQuat();
 
-	CrutchProp->SetWorldTransform(FTransform(Rotation, Top - Axis * HandleZ * Stretch, FVector(1.f, 1.f, Stretch)));
+	const FVector Size(1.f, 1.f, Scale);
+	CrutchProp->SetWorldTransform(FTransform(Rotation, Tip - Axis * TipZ * Scale, Size));
+	CrutchTopProp->SetWorldTransform(FTransform(Rotation, Top - Axis * HandleZ * Scale, Size));
 }
 
 void UVesnaStanceComponent::SetStance(EVesnaStance NewStance)

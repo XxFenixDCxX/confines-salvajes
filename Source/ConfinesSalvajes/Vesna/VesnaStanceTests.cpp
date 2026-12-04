@@ -27,6 +27,8 @@ bool FVesnaStanceTest::RunTest(const FString& Parameters)
 	const UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
 
 	TestTrue(TEXT("Empieza en modo movimiento"), Stance->GetStance() == EVesnaStance::Movement);
+	TestNotNull(TEXT("Está el fuste de la muleta"), Stance->CrutchMesh.LoadSynchronous());
+	TestNotNull(TEXT("Está el vástago de la muleta"), Stance->CrutchTopMesh.LoadSynchronous());
 
 	Stance->SetWantsToRun(true);
 	TestTrue(TEXT("Con la muleta puede correr"), Stance->IsRunning());

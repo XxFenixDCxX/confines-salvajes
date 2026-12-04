@@ -14,6 +14,7 @@ else:
 // TEMPCAP
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Components/PointLightComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "UnrealClient.h"
 #include "Misc/CommandLine.h"
@@ -41,8 +42,29 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 		const FVector Ahead = C->GetActorForwardVector(), Side = C->GetActorRightVector();
 		FVector From = Ahead * 0.75f + Side * 0.66f;
 		if (F >= 190 && F < 400 && (F < 305 || F >= 335)) From = Side * 0.8f - Ahead * 0.6f;
+		// De frente, algo a su izquierda y de cerca, para ver la muleta: quieta sacando y guardando, y avanzando en guardia
+		if (F == 575 || F == 700) C->SetActorLocationAndRotation(Start, Face);
+		if (F == 590 || F == 700) Stance->DrawWeapon(EVesnaWeapon::Sword);
+		if (F == 655) Stance->SetStance(EVesnaStance::Movement);
+		if (F >= 700 && F < 790)
+		{
+			C->AddMovementInput(Face.Vector(), 1.f);
+			if (F % 20 == 0) C->SetActorLocationAndRotation(Start, Face);
+		}
+		if (F == 575)
+		{
+			// Luz de relleno junto a la cámara: ese lado queda a contraluz
+			UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
+			Fill->SetupAttachment(Cam->GetRootComponent());
+			Fill->RegisterComponent();
+			Fill->SetIntensityUnits(ELightUnits::Candelas);
+			Fill->SetIntensity(60.f);
+			Fill->SetAttenuationRadius(1500.f);
+			Fill->SetCastShadows(false);
+		}
+		if (F >= 575) From = Ahead * 0.95f - Side * 0.31f;
 		const FVector Look = C->GetActorLocation() + FVector(0, 0, 8);
-		const FVector Eye = Look + From.GetSafeNormal() * 600.f + FVector(0, 0, 55);
+		const FVector Eye = Look + From.GetSafeNormal() * (F >= 575 ? 450.f : 600.f) + FVector(0, 0, 55);
 		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
 		PC->SetViewTarget(Cam);
 		{
@@ -57,11 +79,14 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 			const FTransform HandAt = M->GetSocketTransform(TEXT("hand_r"), RTS_Component);
 			const FVector Fist = Ref.TransformPosition(Spine.InverseTransformPosition(HandAt.TransformPosition(Q.RotateVector(Stance->GripOffset))));
 			const FVector Blade = Ref.TransformVectorNoScale(Spine.InverseTransformVectorNoScale((HandAt.GetRotation() * Q).GetAxisZ()));
+			// Largo de la muleta del apoyo a la axila: lo que tiene que alargarse
+			if (A) UE_LOG(LogTemp, Warning, TEXT("MULETA %d %.1f"), F, FVector::Dist(
+				M->GetSocketTransform(TEXT("upperarm_l"), RTS_Component).GetLocation() + VesnaGait::ArmpitOffset, A->GetTargets().CrutchTip));
 			if (A) UE_LOG(LogTemp, Warning, TEXT("BRAZO %d %.3f S %s E %s H %s G %s Z %s"), F, A->GetDraw(),
 				*S.ToCompactString(), *E.ToCompactString(), *H.ToCompactString(), *Fist.ToCompactString(), *Blade.ToCompactString());
 		}
 		if (F >= 60) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
-		if (F > 574) FPlatformMisc::RequestExit(false);
+		if (F > 789) FPlatformMisc::RequestExit(false);
 		return;
 	}
 	if (F == 300 || F == 390 || F == 480 || F == 660 || F == 750 || F == 810) C->SetActorLocationAndRotation(Start, Face);

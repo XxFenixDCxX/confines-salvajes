@@ -138,9 +138,13 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
 	FName HandSocket = TEXT("hand_r");
 
-	/** Malla de la muleta */
+	/** Muleta telescópica: fuste con la contera... */
 	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
 	TSoftObjectPtr<UStaticMesh> CrutchMesh;
+
+	/** ...y travesaño con el vástago que sale de él para llegar a la axila */
+	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
+	TSoftObjectPtr<UStaticMesh> CrutchTopMesh;
 
 	/** Espada y ballesta: la misma malla a la espalda y en la mano */
 	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
@@ -163,7 +167,7 @@ private:
 	void ApplySpeed();
 	void CreateParts(const TArray<TSoftObjectPtr<USkeletalMesh>>& Meshes, TArray<TObjectPtr<USkeletalMeshComponent>>& Out);
 	void UpdateProps();
-	/** Orienta la muleta desde la mano o la axila hasta el punto de apoyo que marca la animación */
+	/** Orienta la muleta desde la mano o la axila hasta el punto de apoyo que marca la animación, y la alarga */
 	void PlantCrutch();
 	/** Pone cada arma en la mano o en la espalda según el gesto */
 	void PlaceWeapons();
@@ -192,6 +196,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> CrutchProp;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> CrutchTopProp;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> SwordProp;

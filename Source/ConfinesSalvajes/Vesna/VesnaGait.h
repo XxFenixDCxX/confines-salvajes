@@ -117,7 +117,7 @@ namespace VesnaGait
 	/** Distancia entre el punto de agarre y la contera de la muleta en la mano (cm) */
 	constexpr float CrutchLength = 87.f;
 	/** Axila izquierda respecto al hueso upperarm_l, en el espacio de la malla */
-	inline const FVector ArmpitOffset(0.5f, 0.5f, -7.f);
+	inline const FVector ArmpitOffset(-2.5f, 0.5f, -7.f);
 
 	/** Valor de Draw a partir del cual el arma está en la mano y no en la espalda */
 	constexpr float DrawGrab = 0.68f;

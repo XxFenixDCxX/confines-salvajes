@@ -23,12 +23,12 @@
 - Controles: `1` espada, `2` ballesta (cruceta izq./der.); `Q` / botón superior del mando guarda o saca la última arma; mantener `Shift izq.` / pulsar stick izquierdo para correr.
 - Vesna: sin pierna derecha por encima de la rodilla. Su cuerpo es `/Game/Vesna/Modelo`, montado desde packs CC0 de Quaternius con `Tools/adaptar_vesna.py` e importado con `Tools/importar_vesna.py`.
 - Animaciones **propias, calculadas por código** (sin secuencias ni AnimBP): `VesnaGait` decide dónde van pie, contera, cadera y brazos; `VesnaAnimInstance` coloca el esqueleto con IK. Nada de animaciones genéricas descargadas (las de Mixamo se probaron y se rechazaron).
-- La muleta (`/Game/Vesna/Props/SM_MuletaVesna`, desde el OBJ de `design/assets/`) se orienta cada frame de la mano al punto de apoyo, acortada a 87 cm en la mano.
-- Modo arma: la muleta pasa bajo la axila izquierda (alargada hasta ella) como apoyo, el arma en la derecha; no corre.
+- La muleta es **telescópica**: dos piezas rígidas en `/Game/Vesna/Props/Telescopica` (fuste y travesaño con vástago), sacadas del OBJ de `design/assets/` con `Tools/muleta_telescopica.py` e importadas con `Tools/importar_muleta.py`. El fuste va con la contera; el travesaño sigue a la mano (87 cm) o a la axila. Nunca se estiran.
+- Modo arma: la muleta pasa bajo la axila izquierda (se alarga hasta ella) como apoyo, el arma en la derecha; no corre.
 - Velocidades (cm/s): muleta andar 110, correr 380; arma andar 160.
 - **Estado (2026-12-04)**: todas las animaciones (muleta: reposo, andar, correr; arma: reposo, andar) **aprobadas por el usuario**.
-- **Modelo nuevo de Vesna** (Quaternius CC0, dos aspectos: huertos y mercader) importado en `/Game/Vesna/Modelo` y animándose en el juego, **aprobado**, igual que el ajuste del codo al correr. Gesto de sacar/guardar espada y ballesta **aprobado** como está (2026-12-05). Mejoras del gesto **aprobadas** (2026-12-05): brazo derecho, vaina abierta por un canto y muleta apoyada en el cambio de mano. Siguiente: muleta que no se estire y ataque/disparo. Leer `design/vesna-modelo-y-animacion.md`.
-- Los assets de Mixamo se borraron (2026-12-04). Nada de este trabajo está commiteado.
+- **Modelo nuevo de Vesna** (Quaternius CC0, dos aspectos: huertos y mercader) importado en `/Game/Vesna/Modelo` y animándose en el juego, **aprobado**, igual que el ajuste del codo al correr. Gesto de sacar/guardar espada y ballesta **aprobado** como está (2026-12-05). Mejoras del gesto **aprobadas** (2026-12-05): brazo derecho, vaina abierta por un canto y muleta apoyada en el cambio de mano. También **aprobada** la muleta telescópica (2026-12-05). Siguiente: ataque y disparo. Leer `design/vesna-modelo-y-animacion.md`.
+- Los assets de Mixamo se borraron (2026-12-04). El trabajo de Vesna está commiteado en `prototipo-inicial` (2026-12-05), sin push.
 - Tests: `Automation RunTests ConfinesSalvajes` (`Vesna.Stance` y `Vesna.Marcha`).
 
 ## Unreal MCP
