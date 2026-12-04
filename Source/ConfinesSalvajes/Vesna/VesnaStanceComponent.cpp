@@ -17,12 +17,16 @@ UVesnaStanceComponent::UVesnaStanceComponent()
 	PrimaryComponentTick.bCanEverTick = false;
 
 	CrutchMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Vesna/Props/SM_MuletaVesna.SM_MuletaVesna")));
-	// El mango en T está arriba de la malla (~93 cm): se baja para que quede en la mano
-	CrutchOffset.SetLocation(FVector(0.f, 0.f, -90.f));
+	// Valores calculados con la pose de reposo (MM_Idle) del maniquí para que, respecto al hueso hand_r,
+	// los objetos queden verticales y agarrados por la palma
+	const FRotator Upright(-3.f, 86.06f, -85.9f);
+
+	// La muleta se acorta un poco en Z para que la contera llegue justo al suelo con el mango en la mano
+	CrutchOffset = FTransform(Upright, FVector(-85.8f, 4.7f, -4.2f), FVector(1.f, 1.f, 0.88f));
 
 	// Arma provisional: un bloque alargado hasta tener la ballesta/espada
 	WeaponMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Cube.Cube")));
-	WeaponOffset.SetScale3D(FVector(0.06f, 0.06f, 0.8f));
+	WeaponOffset = FTransform(Upright, FVector(27.8f, -2.7f, 4.f), FVector(0.06f, 0.06f, 0.8f));
 }
 
 void UVesnaStanceComponent::BeginPlay()

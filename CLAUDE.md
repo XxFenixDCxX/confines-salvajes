@@ -14,13 +14,14 @@
 ## Estado del entorno (2026-12-04)
 - MacBook Air M1 16 GB, macOS 27.2, Xcode 27.2, Unreal Engine 5.8.4 (`/Users/Shared/Epic Games/UE_5.8`).
 - `ConfinesSalvajes.uproject`: proyecto C++ creado desde el Third Person Template (incluye sus variantes Combat, Platforming y SideScrolling). El editor compila.
-- **Pendiente en este Mac**: Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`) y `sudo xcodebuild -runFirstLaunch`; aún no se ha abierto el editor con gráficos ni probado el juego ni el empaquetado.
+- En un Mac nuevo, antes de compilar: aceptar la licencia de Xcode, `sudo xcodebuild -runFirstLaunch` y `xcodebuild -downloadComponent MetalToolchain`.
+- El juego arranca en ventana (`-game`, Metal SM5). Controles de la mecánica probados jugando (2026-12-04). **Pendiente**: abrir el editor completo y probar el empaquetado.
 - En M1 no hay Nanite ni Virtual Shadow Maps (requieren M2+). Xcode 26.4 es incompatible con UE.
 
 ## Mecánica central (prototipo)
 - `Source/ConfinesSalvajes/Vesna/VesnaStanceComponent`: modo movimiento (muleta, puede correr) y modo combate (arma, solo anda). Velocidades editables en el componente.
 - Controles: `Q` / botón superior del mando cambia de modo; mantener `Shift izq.` / pulsar stick izquierdo para correr.
-- El arma es un bloque provisional. La muleta (`/Game/Vesna/Props/SM_MuletaVesna`) está importada desde el OBJ de `design/assets/` (escalado a cm y con UVs temporales); falta ajustar a ojo su posición en la mano.
+- El arma es un bloque provisional. La muleta (`/Game/Vesna/Props/SM_MuletaVesna`) está importada desde el OBJ de `design/assets/` (escalado a cm y con UVs temporales); su posición en la mano se calculó con la pose de reposo y se comprobó en pantalla (en Z va escalada a 0.88 para llegar al suelo); **Pendiente**: animaciones propias (andar/correr con muleta, combate con arma); ahora se usan las del maniquí y los objetos solo van pegados a la mano.
 - Test: `Automation RunTests ConfinesSalvajes`.
 
 ## Unreal MCP
