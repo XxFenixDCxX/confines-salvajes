@@ -1,0 +1,18 @@
+# Unreal Engine: generado, nunca se commitea
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+
+# Ficheros de IDE generados
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.xcworkspace/
+*.xcodeproj/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db

@@ -15,7 +15,7 @@ para builds de esa plataforma.
 
 1. `git clone` este repo
 2. `git lfs install` (una vez por máquina, antes de tocar assets)
-3. Abrir `ConfinesSalvajes.uproject` con Unreal Engine [versión]
+3. Abrir `ConfinesSalvajes.uproject` con Unreal Engine 5.8.4
 4. Ver `CLAUDE.md` para contexto del proyecto, convenciones y roadmap
 
 ## Dashboard de seguimiento
@@ -25,6 +25,6 @@ vía GitHub Pages: **[pendiente — URL una vez activado Pages]**
 
 ## Stack
 
-- Unreal Engine [versión]
+- Unreal Engine 5.8.4
 - Git + Git LFS
 - Claude Code para desarrollo asistido
