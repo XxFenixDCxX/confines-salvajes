@@ -533,8 +533,105 @@ main {
   margin: 0;
 }
 
-.galeria__vacio a {
+.galeria__vacio a,
+.galeria__intro a {
   color: var(--ember);
+}
+
+.galeria__intro {
+  color: var(--parchment-dim);
+  font-size: 0.92rem;
+  margin: 0 0 1.5rem;
+}
+
+.galeria__pendiente {
+  color: var(--parchment-faint);
+  font-style: italic;
+  font-size: 0.85rem;
+  margin: 1.5rem 0 0;
+}
+
+/* ============================================
+   Referencias de assets 3D
+   ============================================ */
+.assets__rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1.25rem;
+}
+
+.asset-card {
+  border: 1px solid var(--parchment-faint);
+  padding: 1.25rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.asset-card:hover,
+.asset-card:focus-within {
+  border-color: var(--ember);
+}
+
+.asset-card__categoria {
+  font-size: 0.78rem;
+  color: var(--ember);
+  margin: 0;
+}
+
+.asset-card__nombre {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.15rem;
+  margin: 0;
+  color: var(--parchment);
+}
+
+.asset-card__fuente {
+  margin: 0;
+  color: var(--brass);
+  font-size: 0.85rem;
+}
+
+.asset-card__anim,
+.asset-card__nota {
+  margin: 0;
+  color: var(--parchment-dim);
+  font-size: 0.85rem;
+}
+
+.asset-card__anim strong,
+.asset-card__nota strong {
+  color: var(--parchment);
+  font-weight: 600;
+}
+
+.asset-card__pie {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px dashed var(--ink-700);
+}
+
+.asset-card__precio {
+  font-size: 0.78rem;
+  color: var(--moss);
+  border: 1px solid var(--moss);
+  padding: 0.15rem 0.5rem;
+}
+
+.asset-card__enlace {
+  color: var(--ember);
+  text-decoration: none;
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--ember-dim);
+}
+
+.asset-card__enlace:hover,
+.asset-card__enlace:focus-visible {
+  border-color: var(--ember);
 }
 
 /* ============================================

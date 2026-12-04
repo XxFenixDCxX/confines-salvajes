@@ -1,94 +1,89 @@
 # Confines Salvajes — Referencias de assets 3D
 
-> Lista de partida para buscar/comprar modelos. Nada de esto está
-> descargado ni decidido en firme todavía — son candidatos a revisar
-> juntos antes de importar nada al proyecto. Estilo objetivo:
-> **3D low-poly/estilizado**, no realista.
+> Estado: **7 categorías decididas** (revisadas y aprobadas en chat), el
+> resto sigue abierto. Estilo objetivo: **3D low-poly/estilizado**, no
+> realista. Resumen visual también disponible en el dashboard
+> (`docs/index.html`, sección "Referencias visuales").
 
-## Cómo priorizar las fuentes
+## Decidido ✅
 
-1. **Fab** (fab.com, integrado en Unreal vía el launcher/Quixel Bridge) —
-   importación directa al proyecto, prioridad cuando haya opción.
-2. **Quaternius / KayKit** (itch.io, CC0 gratis) — sueltos como FBX, hay
-   que importarlos a mano, pero son gratis, reutilizables y de un
-   estilo low-poly muy coherente entre packs del mismo autor.
-3. **CGTrader / Sketchfab** — para piezas muy concretas que no estén
-   cubiertas por lo anterior (normalmente de pago, $5-$40).
+### Personaje — Vesna (malla base)
+- **Free Pack - Female Base Mesh** — PolyOne Studio (gratis).
+  https://stlfinder.com/model/whale/6148880
+- Sin animaciones propias — se retargetizan desde Mixamo (andar,
+  correr con muletas, combate con ballesta/espada).
+- Pendiente: vestuario, ajuste de la pierna (amputación) y prop de la
+  muleta/bastón — sin candidato todavía, probablemente a medida.
 
-## Personaje — Vesna
+### Bestiario — Hurgadores / Ecoraños / Lindesombra
+- **Ultimate Monsters Pack** — Quaternius (gratis, CC0).
+  https://sketchfab.com/3d-models/ultimate-monsters-pack-fd72e114d119488da71fe3a16f216c4f
+- 50 criaturas con animaciones de ataque, muerte, correr, caminar,
+  salto y más, ya incluidas.
+- Cada monstruo se reskinea por separado para encajar con su hábitat
+  de distrito (madriguera / cueva / emboscada forestal).
 
-Necesita trabajo a medida: ningún pack trae "mercader tullida con
-muletas" de fábrica. Plan: partir de una malla base rigueada y
-adaptarla (acortar/quitar la pierna, punto de anclaje para la
-muleta como prop por separado).
+### Bestiario — Estampida gris
+- **Low-Poly Horses Pack** — Amir (gratis).
+  https://ahmedamirdev.itch.io/amir-low-poly-horses-pack
+- Animaciones Idle, Walk, Run ya incluidas.
+- Se usa solo como esqueleto/animación base — reskin a tono grisáceo
+  y pétreo para que no lea como "caballo normal" (la forma genérica
+  es intencionalmente un punto de partida, no el resultado final).
 
-- **Base mesh femenina rigueada**: *Base Mesh Pack - Stylized Female
-  (Rigged)*, PolyOne Studio — Fab. Punto de partida para el cuerpo.
-- **Prop de muleta/bastón**: no hay ninguno con estética de fantasía
-  low-poly ya hecho — candidatos realistas en CGTrader (*Medical
-  Crutch*, *Walking Cane*, ~$5-20) para usar como referencia de forma,
-  pero habrá que re-texturizar/ajustar el estilo. Al ser un prop
-  simple (un palo con apoyo), también es viable modelarlo nosotros
-  mismos en Blender si no aparece nada que encaje.
-- **Animaciones**: Mixamo (gratis, de Adobe) es la vía más rápida para
-  retargeting de animaciones humanoides estándar (andar, correr,
-  ataque con ballesta/espada) sobre la malla base.
+### Bestiario — Yugales
+- **El dragón del propio LowPoly Animated Monsters** — Quaternius
+  (mismo pack que arriba, gratis, CC0; tags incluyen "Dragons").
+  https://quaternius.itch.io/lowpoly-animated-monsters
+- Animaciones de vuelo, ataque y más ya incluidas.
+- Reskin con motivos de la Ciudadela (guardia alada) — se descartó un
+  pack aparte de monturas voladoras (CGTrader) porque el enlace dejó
+  de funcionar y esto mantiene todo en la misma familia visual sin
+  coste añadido.
 
-## Bestiario — candidatos por monstruo
+### Entorno — Hondoval (aldea pobre)
+- **Medieval Village MegaKit** — Quaternius (gratis, CC0, versión
+  Standard con 60-70% de las piezas; versión Source de pago con el
+  resto).
+  https://quaternius.itch.io/medieval-village-megakit
+- 300+ piezas modulares (muros, techos, escaleras, etc.), sin
+  animaciones — entorno estático.
+- Ambientado "a la pobre": menos props, paleta más apagada.
 
-- **Hurgadores** (Hondoval, madriguera): pendiente de revisar dentro
-  del *Quaternius Animated Monster Pack* (gratis, CC0) — tiene formas
-  tipo slime/criatura genérica que podrían adaptarse a "algo que vive
-  bajo tierra y emerge".
-- **Ecoraños** (Caldamina, ciego, cueva): el mismo pack de Quaternius
-  incluye un murciélago animado — encaja bien con "ciego, caza por
-  sonido en túneles".
-- **Bracemar** (Salobre, tentáculos): no hay candidato gratuito claro
-  todavía — buscar específicamente "tentacle creature low poly" en
-  CGTrader cuando toque esta fase.
-- **Lindesombra** (Vedamonte, camuflaje/emboscada): revisar formas
-  tipo lobo/felino del pack de Quaternius como base de silueta.
-- **Estampida gris** (Altiplana, manada): *Amir - Low-Poly Horses
-  Pack* (itch.io, gratis) — caballos low-poly con animaciones, buen
-  candidato para re-texturizar en tono grisáceo/pétreo.
-- **Yugales** (La Ciudadela, alado): *Fantasy Flying Mounts Pack Vol.
-  06* (CGTrader, 10 monturas aladas rigueadas, con idle/run) o
-  cualquiera de los packs de dragones low-poly como base de silueta.
+### Entorno — Salobre (aldea pesquera)
+- **El mismo Medieval Village MegaKit** (arriba) para las casas, +
+  **Modular Wooden Docks** (CC0, loafbrr) para muelles/barcas.
+  https://loafbrr.itch.io/wooden-docks
+- Sin animaciones — entorno estático.
+- Los muelles se retexturizan a la paleta de Quaternius para no
+  desentonar con el resto de distritos (no existe un pack de aldea
+  pesquera del mismo autor que la aldea medieval).
 
-## Entornos por distrito
+### Entorno — Vedamonte (bosque)
+- **Stylized Nature MegaKit** — Quaternius (gratis, CC0).
+  https://quaternius.itch.io/stylized-nature-megakit
+- 110+ modelos (árboles, rocas, plantas), sin animaciones.
+- También sirve como vegetación transversal para otros distritos.
 
-- **Hondoval** (aldea pobre): *LowPoly Medieval Village Pack*
-  (Quaternius, gratis, CC0) como base — ambientar "a la pobre"
-  (menos props, paleta más apagada).
-- **Caldamina** (minas): *Old Mine — Complete Tunnel Environment Kit*
-  o *Stylized Mine Shaft* (ambos en Fab) — kits modulares de túneles
-  con vagonetas, vigas de madera, decals.
-- **Salobre** (pesca costera): *Fishing Village — Modular Environment
-  Kit* (Fab, varias versiones disponibles) — encaje directo.
-- **Vedamonte** (bosque/tala): *KayKit Forest Nature Pack* o
-  *Quaternius Stylized Nature MegaKit* (ambos gratis, CC0) —
-  árboles, rocas, vegetación en el mismo lenguaje visual.
-- **Altiplana** (ganadería/cereal, rica): dentro del catálogo de
-  Quaternius hay packs de cultivos y animales de granja — revisar
-  *LowPoly Crops Pack* y los packs de animales al llegar a esta fase.
+## Pendiente de decidir
+
+- **Caldamina** (minas): sin enlaces confirmados todavía.
+- **Altiplana**: sin enlaces confirmados todavía.
 - **La Ciudadela**: necesita leer "elite" frente a la pobreza de las
-  aldeas — candidatos de arquitectura más imponente: *ZUKOM Medieval
-  Collection* (torres, interiores) o *Modular Castle Pack with
-  Interior* (Fab/marketplace).
+  aldeas — sin enlaces confirmados todavía.
+- **Bracemar** (tentáculos): no hay candidato gratuito claro — buscar
+  específicamente "tentacle creature low poly" cuando toque esta fase.
+- **Muleta/bastón de Vesna**: no hay ningún modelo con estética de
+  fantasía low-poly ya hecho — probablemente modelado a medida (es un
+  prop simple, viable incluso para alguien novato en 3D).
 
-## Vegetación / naturaleza genérica (todos los distritos)
+## Notas de coherencia visual
 
-*Quaternius Stylized Nature MegaKit* — 110+ modelos (árboles, rocas,
-plantas), mayoría gratis bajo CC0. Buena base transversal para no
-depender de un pack distinto por cada bioma.
-
-## Pendiente al llegar a esta fase
-
-- Decidir si el estilo final es "Quaternius puro" (todo del mismo
-  autor, máxima coherencia visual) o una mezcla curada de varias
-  fuentes con una pasada de materiales propia para unificar el look.
-- Revisar cada pack candidato en vivo (previews/trailers) antes de
-  comprar o descargar nada.
-- Bracemar (tentáculos) y el prop de muleta de Vesna son los dos
-  huecos sin candidato claro todavía — necesitan búsqueda específica
-  o encargo a medida.
+Se priorizó mantener todo dentro del catálogo de **Quaternius** (mismo
+autor, misma paleta y nivel de detalle) siempre que fue posible, en
+vez de mezclar varias fuentes con estéticas distintas — esto surgió
+tras comparar la aldea pesquera (pack de otro autor) con la aldea
+medieval y notar que desentonaba visualmente. Las únicas piezas que
+no son de Quaternius (malla base de Vesna, caballos de Amir, muelles
+de loafbrr) se tratan como base de forma/animación a reskinear, no
+como assets finales tal cual.
