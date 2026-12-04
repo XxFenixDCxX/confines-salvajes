@@ -52,18 +52,30 @@
 
 ### Entorno — Salobre (aldea pesquera)
 - **El mismo Medieval Village MegaKit** (arriba) para las casas, +
-  **Modular Wooden Docks** (CC0, loafbrr) para muelles/barcas.
-  https://loafbrr.itch.io/wooden-docks
-- Sin animaciones — entorno estático.
-- Los muelles se retexturizan a la paleta de Quaternius para no
-  desentonar con el resto de distritos (no existe un pack de aldea
-  pesquera del mismo autor que la aldea medieval).
+  **Pirate Kit, 70+ modelos** (Quaternius, gratis, CC0) para
+  barcos/muelles/props costeros. Visor 3D en Sketchfab:
+  https://sketchfab.com/3d-models/pirate-kit-70-models-52af2bc5ac5846ff84a0d671b897c0a2
+  (descarga en https://quaternius.com)
+- Incluye personajes animados; los barcos/muelles son props estáticos.
+- Se descartó la primera opción (Modular Wooden Docks, de otro autor)
+  en cuanto se encontró este pack del propio Quaternius — mantiene
+  todo en la misma familia visual sin mezclar autores.
 
 ### Entorno — Vedamonte (bosque)
 - **Stylized Nature MegaKit** — Quaternius (gratis, CC0).
   https://quaternius.itch.io/stylized-nature-megakit
 - 110+ modelos (árboles, rocas, plantas), sin animaciones.
 - También sirve como vegetación transversal para otros distritos.
+
+## Visores 3D en el dashboard
+
+El dashboard (`docs/index.html`, sección "Referencias visuales") incrusta
+un visor 3D real (Sketchfab, rotar/zoom) para los assets que tienen una
+página pública en Sketchfab: Hurgadores/Ecoraños/Lindesombra, Yugales
+(mismo modelo que el anterior) y Salobre (Pirate Kit). El resto
+(Vesna, Estampida gris, Hondoval, Vedamonte) no tiene una versión en
+Sketchfab confirmada todavía, así que se queda como enlace directo al
+pack hasta que aparezca una.
 
 ## Pendiente de decidir
 
