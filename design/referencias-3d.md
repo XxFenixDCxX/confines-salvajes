@@ -1,9 +1,9 @@
 # Confines Salvajes — Referencias de assets 3D
 
-> Estado: **11 categorías decididas** (revisadas y aprobadas en chat),
-> Bracemar sigue abierto. Estilo objetivo: **3D low-poly/estilizado**,
-> no realista. Resumen visual también disponible en el dashboard
-> (`docs/index.html`, sección "Referencias visuales").
+> Estado: **12 categorías decididas** (revisadas y aprobadas en chat).
+> Estilo objetivo: **3D low-poly/estilizado**, no realista. Resumen
+> visual también disponible en el dashboard (`docs/index.html`,
+> sección "Referencias visuales").
 
 ## Decidido ✅
 
@@ -126,14 +126,26 @@ página pública en Sketchfab: Hurgadores/Ecoraños/Lindesombra, Yugales
 Sketchfab confirmada todavía, así que se queda como enlace directo al
 pack hasta que aparezca una.
 
-## Pendiente de decidir
-
-- **Bracemar** (tentáculos): no hay ningún candidato gratuito con
-  estética low-poly/flat-shaded que encaje con el resto — todo lo
-  encontrado es o bien realista/hiperdetallado (estilo Lovecraft) o
-  de pago. No se ha confirmado que el propio Ultimate Monsters Pack
-  de Quaternius incluya uno. Opción sobre la mesa: modelarlo a medida
-  con la misma técnica que la muleta de Vesna.
+### Bestiario — Bracemar (tentáculos)
+- **Tentacle Eye Monster** — Scrubmuffin (Sketchfab, gratis, **CC BY
+  4.0**). https://sketchfab.com/3d-models/tentacle-eye-monster-e6279ed4b504415d92c18f6ba4994b53
+- Se descartó usar el modelo entero (ojo + cuerpo demasiado
+  realista/hiperdetallado para nuestro estilo) y también se descartó
+  modelarlo a medida (se probó, ver nota de proceso abajo) — en su
+  lugar se **reutilizan solo los tentáculos** del modelo, descartando
+  el resto.
+- Es una malla de render (393.6k triángulos / 197.1k vértices) sin
+  riguear ni animar — hace falta, en Blender/Unreal (no disponible en
+  esta sesión), (1) extraer solo la geometría de los tentáculos, (2)
+  decimar/retopologizar a low-poly, y (3) aplicar un material plano
+  (flat-shaded) a tono con el resto del bestiario.
+- **Licencia CC BY 4.0: requiere atribución visible al autor
+  (Scrubmuffin) en los créditos del juego.**
+- *Nota de proceso:* antes de esta decisión se intentó modelar
+  Bracemar a medida (misma técnica que la muleta de Vesna); el
+  resultado funcionaba geométricamente pero no convenció — se
+  prefirió partir de un asset real encontrado en internet, como el
+  resto del bestiario.
 
 ## Notas de coherencia visual
 
