@@ -45,6 +45,21 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 		const FVector Eye = Look + From.GetSafeNormal() * 600.f + FVector(0, 0, 55);
 		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
 		PC->SetViewTarget(Cam);
+		{
+			// Medida del brazo derecho respecto al tronco, para revisar la trayectoria
+			const USkeletalMeshComponent* M = C->GetMesh();
+			const UVesnaAnimInstance* A = Cast<UVesnaAnimInstance>(M->GetAnimInstance());
+			const FTransform Spine = M->GetSocketTransform(TEXT("spine_03"), RTS_Component);
+			const FTransform Ref = UVesnaAnimInstance::RefTransform(M->GetSkeletalMeshAsset(), TEXT("spine_03"));
+			auto P = [&](const TCHAR* B) { return Ref.TransformPosition(Spine.InverseTransformPosition(M->GetSocketTransform(B, RTS_Component).GetLocation())); };
+			const FVector S = P(TEXT("upperarm_r")), E = P(TEXT("lowerarm_r")), H = P(TEXT("hand_r"));
+			const FQuat Q = UVesnaAnimInstance::HandFrame(M->GetSkeletalMeshAsset(), true);
+			const FTransform HandAt = M->GetSocketTransform(TEXT("hand_r"), RTS_Component);
+			const FVector Fist = Ref.TransformPosition(Spine.InverseTransformPosition(HandAt.TransformPosition(Q.RotateVector(Stance->GripOffset))));
+			const FVector Blade = Ref.TransformVectorNoScale(Spine.InverseTransformVectorNoScale((HandAt.GetRotation() * Q).GetAxisZ()));
+			if (A) UE_LOG(LogTemp, Warning, TEXT("BRAZO %d %.3f S %s E %s H %s G %s Z %s"), F, A->GetDraw(),
+				*S.ToCompactString(), *E.ToCompactString(), *H.ToCompactString(), *Fist.ToCompactString(), *Blade.ToCompactString());
+		}
 		if (F >= 60) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
 		if (F > 574) FPlatformMisc::RequestExit(false);
 		return;

@@ -302,11 +302,12 @@ namespace VesnaGait
 		if (Weapon == EVesnaWeapon::Sword)
 		{
 			// Empuñadura sobre el hombro derecho; la hoja baja en diagonal por la vaina
-			return FTransform(FRotationMatrix::MakeFromZX(FVector(0.482f, -0.065f, -0.874f), FVector(-0.876f, 0.f, -0.483f)).ToQuat(),
+			return FTransform(FRotationMatrix::MakeFromZX(FVector(0.482f, -0.065f, -0.874f), FVector(-0.411f, 0.864f, -0.291f)).ToQuat(),
 				SwordSheathGrip);
 		}
-		// La ballesta cuelga plana del costado derecho de la mochila, con el arco abajo y la empuñadura hacia fuera
-		return FTransform(FRotationMatrix::MakeFromZX(FVector::XAxisVector, FVector::ZAxisVector).ToQuat(), CrossbowSheathGrip);
+		// La ballesta cuelga plana del costado derecho de la mochila, con el arco abajo, algo vuelta hacia
+		// atrás para que la mano llegue sin doblar la muñeca, y la empuñadura hacia fuera
+		return FTransform(FRotationMatrix::MakeFromZX(FVector::XAxisVector, FVector(0.f, 0.5f, 0.866f)).ToQuat(), CrossbowSheathGrip);
 	}
 
 	FVesnaTargets Evaluate(const FVesnaGaitState& State)
@@ -335,8 +336,9 @@ namespace VesnaGait
 		Out.Present = Phases.Present;
 		Out.Weapon = State.Weapon;
 		Out.Handover = FVector(-1.f, 24.f, 93.f);
-		// La contera pasa por delante mientras la muleta cambia de mano
-		Out.CrutchTip = FMath::Lerp(FMath::Lerp(Crutch.CrutchTip, FVector(5.f, 33.f, 8.f), Phases.Carry), Armed.CrutchTip, Phases.Transfer);
+		// La contera pasa por delante arrastrando por el suelo mientras la muleta cambia de mano: no pierde el apoyo
+		const FVector Ahead(5.f, 33.f, FMath::Lerp(Crutch.CrutchTip.Z, Armed.CrutchTip.Z, 0.5f));
+		Out.CrutchTip = FMath::Lerp(FMath::Lerp(Crutch.CrutchTip, Ahead, Phases.Carry), Armed.CrutchTip, Phases.Transfer);
 
 		// En el aire recoge la pierna y la muleta
 		const float Air = Smooth(State.Air);

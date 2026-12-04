@@ -648,9 +648,25 @@ for s in (-1, 1):
 # Espada en la vaina: de la cadera izquierda al hombro derecho, empunadura arriba
 a, b = Vector((0.17, Y0 + 0.205, 0.93)), Vector((-0.165, Y0 + 0.16, 1.535))
 d = (b - a).normalized()
-side = d.cross(Vector((0, 1, 0))).normalized()
+# La vaina va girada sobre su eje como la mano que saca la espada (VesnaGait::Sheath); en Blender Y va al reves
+side = Vector((-0.411, -0.864, -0.291))
+side = (side - d * side.dot(d)).normalized()
 rot = Matrix((side, d.cross(side), d)).transposed()
-pack(box('vaina', (a + b) / 2, (0.05, 0.024, (b - a).length), LEATHER, M, rot=rot, bevel=0.008))
+# Vaina abierta por un canto (-X): arriba son dos tapas de cuero y el canto cerrado, y la hoja desliza,
+# se inclina y sale por el lado sin atravesar nada; abajo, donde nunca llega ladeada, va cerrada
+length = (b - a).length
+OPEN = 0.37   # largo del tramo abierto desde la boca
+
+
+def sheath_part(name, x, y, z0, z1, size_x, size_y, bevel):
+    pack(box(name, a + d * ((z0 + z1) / 2) + side * x + d.cross(side) * y, (size_x, size_y, z1 - z0),
+             LEATHER, M, rot=rot, bevel=bevel))
+
+
+sheath_part('vaina', 0, 0, 0, length - OPEN, 0.05, 0.024, 0.008)
+for y in (-0.0097, 0.0097):
+    sheath_part('tapa_vaina', 0, y, length - OPEN - 0.006, length, 0.05, 0.0046, 0.0015)
+sheath_part('canto_vaina', 0.0228, 0, length - OPEN - 0.006, length, 0.0044, 0.024, 0.0015)
 pack(box('contera', a + d * 0.02, (0.056, 0.03, 0.05), METAL, M, rot=rot, metal=0.8, bevel=0.006))
 # ------------------------------ espada y ballesta
 # Cada arma es una malla rigida modelada en el marco de la mano que la empuna (cm, ejes de Unreal:
@@ -727,8 +743,8 @@ grip_point = b + d * 0.072
 sword_grip = Vector((grip_point.x * 100, -grip_point.y * 100 + 7, grip_point.z * 100))
 print('INFO vaina espada', [round(v, 2) for v in sword_grip], [round(v, 3) for v in -along_ue],
       [round(v, 3) for v in side])
-SHEATHS = {'Espada': sheath(sword_grip, -along_ue, (-0.876, 0, -0.483)),
-           'Ballesta': sheath((-24.5, -19, 128), (1, 0, 0), (0, 0, 1))}
+SHEATHS = {'Espada': sheath(sword_grip, -along_ue, (-0.411, 0.864, -0.291)),
+           'Ballesta': sheath((-24.5, -19, 128), (1, 0, 0), (0, 0.5, 0.866))}
 # correa de la que cuelga la ballesta en el costado derecho
 pack(tube('colgador', [(-0.14, Y0 + 0.07, 1.43), (-0.19, 0.26, 1.43), (-0.2, 0.26, 1.34), (-0.15, Y0 + 0.07, 1.31)],
           0.008, LEATHER, M, sides=6))

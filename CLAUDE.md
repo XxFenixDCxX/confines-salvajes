@@ -27,7 +27,7 @@
 - Modo arma: la muleta pasa bajo la axila izquierda (alargada hasta ella) como apoyo, el arma en la derecha; no corre.
 - Velocidades (cm/s): muleta andar 110, correr 380; arma andar 160.
 - **Estado (2026-12-04)**: todas las animaciones (muleta: reposo, andar, correr; arma: reposo, andar) **aprobadas por el usuario**.
-- **Modelo nuevo de Vesna** (Quaternius CC0, dos aspectos: huertos y mercader) importado en `/Game/Vesna/Modelo` y animándose en el juego, **aprobado**, igual que el ajuste del codo al correr. Gesto de sacar/guardar espada y ballesta **aprobado** como está (2026-12-05). Siguiente: brazo derecho en ese gesto, espada que salga entera de la vaina, muleta apoyada en el cambio de mano, muleta que no se estire y ataque/disparo. Leer `design/vesna-modelo-y-animacion.md`.
+- **Modelo nuevo de Vesna** (Quaternius CC0, dos aspectos: huertos y mercader) importado en `/Game/Vesna/Modelo` y animándose en el juego, **aprobado**, igual que el ajuste del codo al correr. Gesto de sacar/guardar espada y ballesta **aprobado** como está (2026-12-05). Mejoras del gesto **aprobadas** (2026-12-05): brazo derecho, vaina abierta por un canto y muleta apoyada en el cambio de mano. Siguiente: muleta que no se estire y ataque/disparo. Leer `design/vesna-modelo-y-animacion.md`.
 - Los assets de Mixamo se borraron (2026-12-04). Nada de este trabajo está commiteado.
 - Tests: `Automation RunTests ConfinesSalvajes` (`Vesna.Stance` y `Vesna.Marcha`).
 

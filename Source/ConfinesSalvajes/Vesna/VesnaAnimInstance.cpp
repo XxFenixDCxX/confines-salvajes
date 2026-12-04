@@ -129,6 +129,119 @@ namespace VesnaPose
 	/** Largo del brazo del maniquí, con el que se calcularon las posiciones de la mano libre (cm) */
 	constexpr float ReferenceArm = 53.3f;
 
+	/** Postura de paso del brazo derecho: centro del puño, orientación de la mano y hacia dónde va el codo */
+	struct FArmKey
+	{
+		FVector Grip;
+		FQuat Rotation;
+		FVector Pole;
+	};
+
+	/** Clave dada en la pose de referencia del tronco, llevada a la pose actual */
+	FArmKey OnTorso(const FTransform& Torso, const FVector& Grip, const FVector& Thumb, const FVector& Fingers, const FVector& Pole)
+	{
+		return { Torso.TransformPosition(Grip), Torso.GetRotation() * HandOnBar(Thumb, Fingers, true),
+			Torso.TransformVectorNoScale(Pole.GetSafeNormal()) };
+	}
+
+	/** Recorre las claves de 0 a 1: el puño por una curva suave que arranca y frena en los extremos */
+	FArmKey Along(TConstArrayView<FArmKey> Keys, float Alpha)
+	{
+		TArray<float, TInlineAllocator<8>> Knots = { 0.f };
+		for (int32 Index = 1; Index < Keys.Num(); ++Index)
+		{
+			Knots.Add(Knots.Last() + FMath::Max(FMath::Sqrt(static_cast<float>(FVector::Dist(Keys[Index - 1].Grip, Keys[Index].Grip))), 0.1f));
+		}
+		const float At = FMath::Clamp(Alpha, 0.f, 1.f) * Knots.Last();
+		int32 From = 0;
+		while (From < Keys.Num() - 2 && At > Knots[From + 1])
+		{
+			++From;
+		}
+		const auto Tangent = [&Keys, &Knots](int32 Index)
+		{
+			return Index == 0 || Index == Keys.Num() - 1 ? FVector::ZeroVector
+				: (Keys[Index + 1].Grip - Keys[Index - 1].Grip) / (Knots[Index + 1] - Knots[Index - 1]);
+		};
+		const float Span = Knots[From + 1] - Knots[From];
+		const float T = (At - Knots[From]) / Span;
+		const FArmKey& A = Keys[From];
+		const FArmKey& B = Keys[From + 1];
+		return { FMath::CubicInterp(A.Grip, Tangent(From) * Span, B.Grip, Tangent(From + 1) * Span, T),
+			FQuat::Slerp(A.Rotation, B.Rotation, T),
+			FMath::Lerp(A.Pole.GetSafeNormal(), B.Pole.GetSafeNormal(), T).GetSafeNormal() };
+	}
+
+	/**
+	 *  Brazo derecho al sacar un arma (al guardarla se recorre al revés). Reach: de la muleta a la empuñadura
+	 *  en la espalda. Present: saca el arma a lo largo de su funda y la trae a la guardia.
+	 *  Shrug: cuánto sube el hombro para ganar alcance (grados)
+	 */
+	FArmKey DrawArm(const FVesnaTargets& T, const FArmKey& Crutch, const FArmKey& Guard, const FTransform& SpineRef,
+		const FTransform& Spine, float& Shrug)
+	{
+		const bool bSword = T.Weapon == EVesnaWeapon::Sword;
+		const FTransform Torso = SpineRef.Inverse() * Spine;
+		const FTransform Back = VesnaGait::Sheath(T.Weapon).GetRelativeTransform(SpineRef) * Spine;
+		const FArmKey Grab = { Back.GetLocation(), Back.GetRotation(),
+			Torso.TransformVectorNoScale((bSword ? FVector(-0.85f, 0.51f, 0.17f) : FVector(-1.f, 0.f, 0.2f)).GetSafeNormal()) };
+
+		// Lo que desliza el arma antes de girar: la espada por la vaina, la ballesta hacia fuera de la mochila
+		const FVector Pull = bSword ? -Back.GetRotation().GetAxisZ() * 28.f : Torso.TransformVectorNoScale(FVector(-13.f, 0.f, 0.f));
+		const float PullEnd = bSword ? 0.34f : 0.3f;
+		// La vaina está abierta por un canto: sin mover el puño, la espada se inclina y la hoja sale por ese lado
+		const float TiltEnd = bSword ? 0.5f : PullEnd;
+		const FQuat Tilt(FVector::YAxisVector, FMath::DegreesToRadians(bSword ? -18.f : 0.f));
+		const FArmKey Out = { Grab.Grip + Pull, Grab.Rotation,
+			Torso.TransformVectorNoScale((bSword ? FVector(-0.7f, 0.72f, 0.f) : FVector(-1.f, 0.f, 0.1f)).GetSafeNormal()) };
+		const FArmKey Clear = { Out.Grip, Grab.Rotation * Tilt, Out.Pole };
+
+		Shrug = 0.f;
+		if (bSword)
+		{
+			const float Up = T.Present <= 0.f ? 0.5f * FMath::SmoothStep(0.6f, 1.f, T.Reach)
+				: (T.Present < PullEnd ? 0.5f + 0.5f * T.Present / PullEnd
+					: 1.f - FMath::SmoothStep(0.f, 0.5f, (T.Present - TiltEnd) / (1.f - TiltEnd)));
+			Shrug = 18.f * Up;
+		}
+
+		if (T.Present <= 0.f)
+		{
+			// Espada: sube por delante del hombro, con el codo abierto, y baja sobre la empuñadura.
+			// Ballesta: el codo va atrás y la mano rodea el costado por debajo
+			const FArmKey Sword[] = { Crutch,
+				OnTorso(Torso, FVector(-24.f, 12.f, 104.f), FVector(-0.23f, 0.77f, 0.6f), FVector(0.2f, 0.97f, 0.13f), FVector(-0.49f, -0.87f, -0.02f)),
+				OnTorso(Torso, FVector(-36.f, 13.f, 157.f), FVector(0.03f, 1.f, -0.06f), FVector(0.7f, -0.25f, 0.67f), FVector(-0.74f, -0.51f, -0.44f)),
+				OnTorso(Torso, FVector(-26.f, -8.f, 177.f), FVector(0.65f, 0.57f, -0.51f), FVector(0.92f, 0.1f, 0.37f), FVector(-0.86f, -0.23f, -0.46f)),
+				Grab };
+			const FArmKey Crossbow[] = { Crutch,
+				OnTorso(Torso, FVector(-30.f, 10.f, 98.f), FVector(0.3f, 1.f, 0.f), FVector(0.f, -0.2f, -1.f), FVector(-0.5f, -1.f, 0.f)),
+				OnTorso(Torso, FVector(-37.f, -9.f, 115.f), FVector(0.9f, 0.4f, 0.1f), FVector(0.f, -0.4f, -0.9f), FVector(-0.9f, -0.5f, 0.1f)),
+				Grab };
+			return Along(bSword ? TConstArrayView<FArmKey>(Sword) : TConstArrayView<FArmKey>(Crossbow), T.Reach);
+		}
+
+		if (T.Present < PullEnd)
+		{
+			const float A = T.Present / PullEnd;
+			return { Grab.Grip + Pull * A, Grab.Rotation, FMath::Lerp(Grab.Pole, Out.Pole, A).GetSafeNormal() };
+		}
+		if (T.Present < TiltEnd)
+		{
+			return { Out.Grip, FQuat::Slerp(Out.Rotation, Clear.Rotation, (T.Present - PullEnd) / (TiltEnd - PullEnd)), Out.Pole };
+		}
+
+		// Fuera ya, la pasa por encima del hombro (la punta queda atrás) y la baja a la guardia
+		const FArmKey Sword[] = { Clear,
+			OnTorso(Torso, FVector(-39.f, -3.f, 183.f), FVector(0.2f, -0.95f, -0.1f), FVector(-0.23f, -0.15f, 0.96f), FVector(-0.76f, 0.38f, -0.52f)),
+			OnTorso(Torso, FVector(-37.f, 19.f, 158.f), FVector(0.1f, -0.1f, 1.f), FVector(-0.08f, 0.99f, 0.11f), FVector(-0.6f, -0.3f, -0.75f)),
+			Guard };
+		const FArmKey Crossbow[] = { Clear,
+			OnTorso(Torso, FVector(-37.f, 8.f, 119.f), FVector(0.7f, 0.1f, 0.7f), FVector(0.f, 0.8f, -0.5f), FVector(-0.9f, -0.4f, -0.2f)),
+			Guard };
+		return Along(bSword ? TConstArrayView<FArmKey>(Sword) : TConstArrayView<FArmKey>(Crossbow), (T.Present - TiltEnd) / (1.f - TiltEnd));
+	}
+
 	/** HandR/HandL: marco de agarre de cada mano en el espacio de su hueso */
 	void Apply(FCompactPose& Pose, const FVesnaTargets& T, const FVector& GripOffset, const FQuat& HandR, const FQuat& HandL,
 		const FTransform& SpineRef)
@@ -187,38 +300,20 @@ namespace VesnaPose
 		const bool bSword = T.Weapon == EVesnaWeapon::Sword;
 		const FVector Held = FMath::Lerp(T.CrutchGrip, T.Handover, T.Carry);
 		const FVector Shaft = (T.CrutchTip - Held).GetSafeNormal();
-		const FQuat OnCrutch = HandOnBar(FVector::YAxisVector, Shaft + FVector(0.35f, 0.f, 0.f), true);
-		const FQuat OnWeapon = HandOnBar(T.WeaponDir, bSword ? FVector(0.75f, 0.45f, -0.35f) : FVector(0.1f, 1.f, 0.f), true);
-		FVector RightGrip = Held;
-		FQuat RightRotation = OnCrutch;
-		FVector RightPole(-0.28f, -1.f, 0.f);
+		const FArmKey OnCrutch = { Held, HandOnBar(FVector::YAxisVector, Shaft + FVector(0.35f, 0.f, 0.f), true), FVector(-0.28f, -1.f, 0.f) };
+		const FArmKey Guard = { T.WeaponGrip, HandOnBar(T.WeaponDir, bSword ? FVector(0.75f, 0.45f, -0.35f) : FVector(0.1f, 1.f, 0.f), true),
+			FVector(-0.45f, -1.f, -0.6f) };
+		FArmKey Right = OnCrutch;
 		if (T.Reach > 0.f && Spine03.IsValid())
 		{
 			// El arma a la espalda acompaña al tronco
-			const FTransform Back = VesnaGait::Sheath(T.Weapon).GetRelativeTransform(SpineRef) * Rig.Global(Spine03);
-			const FVector BackPole = bSword ? FVector(-0.8f, 0.5f, 0.45f) : FVector(-1.f, -0.5f, 0.f);
-			if (T.Present <= 0.f)
-			{
-				// Rodea el cuerpo por fuera del hombro
-				const FVector Around = bSword ? FVector(-38.f, 12.f, 142.f) : FVector(-36.f, 8.f, 118.f);
-				RightGrip = FMath::Lerp(FMath::Lerp(Held, Around, T.Reach), FMath::Lerp(Around, Back.GetLocation(), T.Reach), T.Reach);
-				RightRotation = FQuat::Slerp(OnCrutch, Back.GetRotation(), T.Reach);
-				RightPole = FMath::Lerp(RightPole, BackPole, T.Reach);
-			}
-			else
-			{
-				// Primero desliza el arma fuera (la espada, a lo largo de la vaina) y luego la baja a la guardia
-				const float P = T.Present;
-				const float Q = 1.f - P;
-				const FVector Pull = Back.GetLocation()
-					+ (bSword ? -Back.GetRotation().GetAxisZ() * 34.f : FVector(-14.f, 0.f, 0.f));
-				const FVector Over = T.WeaponGrip + (bSword ? FVector(-12.f, -4.f, 30.f) : FVector(-14.f, -6.f, 6.f));
-				RightGrip = Back.GetLocation() * (Q * Q * Q) + Pull * (3.f * Q * Q * P) + Over * (3.f * Q * P * P) + T.WeaponGrip * (P * P * P);
-				const float Turn = FMath::SmoothStep(0.25f, 0.95f, P);
-				RightRotation = FQuat::Slerp(Back.GetRotation(), OnWeapon, Turn);
-				RightPole = FMath::Lerp(BackPole, FVector(-0.45f, -1.f, -0.6f), Turn);
-			}
+			float Shrug = 0.f;
+			Right = DrawArm(T, OnCrutch, Guard, SpineRef, Rig.Global(Spine03), Shrug);
+			Rig.Rotate(TEXT("clavicle_r"), Roll(Shrug));
 		}
+		const FVector RightGrip = Right.Grip;
+		const FQuat RightRotation = Right.Rotation;
+		const FVector RightPole = Right.Pole;
 		Rig.TwoBone(TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r"), RightGrip - RightRotation.RotateVector(GripOffset),
 			-FVector::YAxisVector, RightPole);
 		// La mano derecha ya viene cerrada sobre el mango en la malla

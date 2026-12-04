@@ -89,9 +89,16 @@
 - No hay animación de salto, ataque ni giro en el sitio.
 - Mejoras del gesto pedidas tras aprobarlo (2026-12-05):
   - Brazo derecho antinatural al sacar y guardar la espada; revisar también la ballesta.
+    **Rehecho y aprobado** (2026-12-05): posturas de paso propias de cada arma
+    (`DrawArm` en `VesnaAnimInstance.cpp`), empuñadura de la espada girada 60° en
+    su vaina y ballesta inclinada 30° hacia atrás en la espalda.
   - La espada no sale entera a lo largo de la vaina: desliza un tramo, gira por
     delante y puede atravesarla un instante.
+    Sacarla recta pide ~58 cm y el brazo llega a ~30: hay que cambiar la vaina o la
+    espada. El usuario eligió (2026-12-05) la **vaina abierta por un canto**: desliza
+    28 cm, se inclina 18° y sale por el lado. **Aprobado** (2026-12-05).
   - La muleta se levanta del suelo unas décimas en el cambio de mano.
+    **Corregido y aprobado** (2026-12-05): la contera pasa arrastrando por delante.
 - Ataque y disparo: proponer cómo serán y que el usuario lo decida antes de construirlos.
 - Sin probar a mano por el usuario: teclas `1`, `2` y `Q` (las capturas llaman a las
   funciones directamente).

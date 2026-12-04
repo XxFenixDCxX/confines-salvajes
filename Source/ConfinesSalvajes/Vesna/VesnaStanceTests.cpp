@@ -100,6 +100,14 @@ bool FVesnaGaitTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("El arma solo sale con la muleta ya en la otra mano"), !Phases.bInHand || Phases.Transfer >= 1.f);
 		Before = Sum;
 	}
+
+	// Quieta, la contera no se despega del suelo al cambiar la muleta de mano
+	for (int32 Step = 0; Step <= 100; ++Step)
+	{
+		FVesnaGaitState State;
+		State.Draw = Step / 100.f;
+		TestEqual(TEXT("La contera sigue en el suelo"), static_cast<float>(VesnaGait::Evaluate(State).CrutchTip.Z), 0.f, 0.01f);
+	}
 	return true;
 }
 
