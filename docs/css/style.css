@@ -705,3 +705,89 @@ main {
 @media (max-width: 640px) {
   .pie { padding: 2rem 1.5rem 3rem; }
 }
+
+/* ============================================
+   Vesna en el juego
+   ============================================ */
+
+.fase__desc a,
+.vistas__nota a { color: var(--ember); }
+
+.aspectos,
+.vistas {
+  display: grid;
+  gap: 1.5rem;
+  margin-bottom: 2.5rem;
+}
+
+.aspectos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vistas { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+
+.aspecto,
+.vista { margin: 0; }
+
+.aspecto img,
+.vista img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.aspecto img { border: var(--rule); }
+
+.aspecto figcaption {
+  color: var(--parchment-dim);
+  font-size: 0.9rem;
+  margin-top: 0.5rem;
+}
+
+.vista {
+  background: var(--ink-900);
+  border: var(--rule);
+  display: flex;
+  flex-direction: column;
+}
+
+.vista__marco {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: var(--ink-800);
+  cursor: pointer;
+}
+
+.vista__marco:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+
+.vista__boton {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  padding: 0.3rem 0.7rem;
+  background: var(--ink-950);
+  border: 1px solid var(--brass);
+  color: var(--parchment);
+  font: 600 0.75rem var(--font-body);
+}
+
+.vista figcaption { padding: 0.9rem 1rem 1rem; }
+
+.vista__nombre {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  margin: 0 0 0.35rem;
+}
+
+.vista__texto { margin: 0 0 0.6rem; font-size: 0.9rem; }
+
+.vista__control,
+.vistas__nota { color: var(--parchment-dim); font-size: 0.8rem; margin: 0; }
+
+kbd {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  border: 1px solid var(--parchment-faint);
+  border-radius: 3px;
+  padding: 0.05rem 0.35rem;
+  color: var(--parchment);
+}

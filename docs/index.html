@@ -19,6 +19,7 @@
   <ol class="indice__lista">
     <li><a href="#portada">Portada</a></li>
     <li><a href="#progreso">Progreso</a></li>
+    <li><a href="#vesna">Vesna en el juego</a></li>
     <li><a href="#mundo">El mundo</a></li>
     <li><a href="#bestiario">Bestiario</a></li>
     <li><a href="#personajes">Personajes</a></li>
@@ -39,7 +40,7 @@
       — mientras descubre que la amenaza que marcó su vida entera no
       es lo que parece.
     </p>
-    <p class="portada__meta">Última actualización del registro: <time datetime="2026-12-03">3 de diciembre de 2026</time></p>
+    <p class="portada__meta">Última actualización del registro: <time datetime="2026-12-05">5 de diciembre de 2026</time></p>
   </header>
 
   <section id="progreso" class="seccion">
@@ -58,7 +59,7 @@
         <span class="fase__indice">02</span>
         <div class="fase__cuerpo">
           <h3 class="fase__nombre">Prototipo jugable</h3>
-          <p class="fase__desc">Primer nivel jugable: movimiento de Vesna (combate vs. muletas), un distrito, un monstruo.</p>
+          <p class="fase__desc">Primer nivel jugable: movimiento de Vesna (combate vs. muletas), un distrito, un monstruo. <a href="#vesna">Vesna ya se mueve, pelea y trepa</a>; faltan el distrito y el monstruo.</p>
         </div>
         <span class="fase__estado">En curso</span>
       </li>
@@ -95,6 +96,124 @@
         <span class="fase__estado">Pendiente</span>
       </li>
     </ol>
+  </section>
+
+  <section id="vesna" class="seccion">
+    <h2 class="seccion__titulo">Vesna en el juego</h2>
+    <p class="seccion__intro">
+      Lo que ya hace en el prototipo. Todas las animaciones son propias,
+      calculadas por código en C++: nada genérico descargado. Las vistas
+      son capturas del juego en un nivel de pruebas.
+    </p>
+
+    <div class="aspectos">
+      <figure class="aspecto">
+        <img src="media/vesna/aspecto-huertos.webp" width="360" height="576" alt="Vesna a los 18 años, con delantal de los huertos y muleta" loading="lazy">
+        <figcaption><strong>18 años — huertos.</strong> Sin mochila, sin armas.</figcaption>
+      </figure>
+      <figure class="aspecto">
+        <img src="media/vesna/aspecto-mercader.webp" width="360" height="576" alt="Vesna a los 20 años, mercader, con mochila, espada, ballesta y bestiario" loading="lazy">
+        <figcaption><strong>20 años — mercader.</strong> Mochila, bestiario, espada y ballesta.</figcaption>
+      </figure>
+    </div>
+
+    <div class="vistas">
+      <figure class="vista">
+        <button class="vista__marco" type="button" data-animacion="media/vesna/reposo-y-carrera.webp" data-portada="media/vesna/reposo-y-carrera-portada.webp" aria-pressed="false">
+          <img src="media/vesna/reposo-y-carrera-portada.webp" width="480" height="360" alt="Vesna: reposo y carrera" loading="lazy">
+          <span class="vista__boton" aria-hidden="true">Ver animación</span>
+        </button>
+        <figcaption>
+          <h3 class="vista__nombre">Reposo y carrera</h3>
+          <p class="vista__texto">La muleta es su segunda pierna: quieta descarga el peso en ella y corriendo la alterna con el pie.</p>
+          <p class="vista__control"><kbd>Shift izq.</kbd> para correr</p>
+        </figcaption>
+      </figure>
+      <figure class="vista">
+        <button class="vista__marco" type="button" data-animacion="media/vesna/sacar-armas.webp" data-portada="media/vesna/sacar-armas-portada.webp" aria-pressed="false">
+          <img src="media/vesna/sacar-armas-portada.webp" width="480" height="360" alt="Vesna: sacar y guardar las armas" loading="lazy">
+          <span class="vista__boton" aria-hidden="true">Ver animación</span>
+        </button>
+        <figcaption>
+          <h3 class="vista__nombre">Sacar y guardar las armas</h3>
+          <p class="vista__texto">Pasa la muleta bajo la axila izquierda y coge la espada o la ballesta de la espalda.</p>
+          <p class="vista__control"><kbd>1</kbd> espada · <kbd>2</kbd> ballesta · <kbd>Q</kbd> guardar o sacar</p>
+        </figcaption>
+      </figure>
+      <figure class="vista">
+        <button class="vista__marco" type="button" data-animacion="media/vesna/andar.webp" data-portada="media/vesna/andar-portada.webp" aria-pressed="false">
+          <img src="media/vesna/andar-portada.webp" width="480" height="360" alt="Vesna: andar con arma o con muleta" loading="lazy">
+          <span class="vista__boton" aria-hidden="true">Ver animación</span>
+        </button>
+        <figcaption>
+          <h3 class="vista__nombre">Andar con arma o con muleta</h3>
+          <p class="vista__texto">Armada no puede correr: avanza apoyada en la muleta bajo la axila. Al guardar el arma la vuelve a llevar en la mano.</p>
+          <p class="vista__control">Es la mecánica central del juego</p>
+        </figcaption>
+      </figure>
+      <figure class="vista">
+        <button class="vista__marco" type="button" data-animacion="media/vesna/espada.webp" data-portada="media/vesna/espada-portada.webp" aria-pressed="false">
+          <img src="media/vesna/espada-portada.webp" width="480" height="360" alt="Vesna: espada" loading="lazy">
+          <span class="vista__boton" aria-hidden="true">Ver animación</span>
+        </button>
+        <figcaption>
+          <h3 class="vista__nombre">Espada</h3>
+          <p class="vista__texto">Tajo, revés y estocada sin moverse del sitio, sostenida por la muleta y el pie.</p>
+          <p class="vista__control">Clic izquierdo; dos veces para el revés, mantener para la estocada</p>
+        </figcaption>
+      </figure>
+      <figure class="vista">
+        <button class="vista__marco" type="button" data-animacion="media/vesna/ballesta.webp" data-portada="media/vesna/ballesta-portada.webp" aria-pressed="false">
+          <img src="media/vesna/ballesta-portada.webp" width="480" height="360" alt="Vesna: ballesta" loading="lazy">
+          <span class="vista__boton" aria-hidden="true">Ver animación</span>
+        </button>
+        <figcaption>
+          <h3 class="vista__nombre">Ballesta</h3>
+          <p class="vista__texto">Apunta, dispara y recarga a una mano enganchando la cuerda en el cinturón.</p>
+          <p class="vista__control">Clic derecho apunta · clic izquierdo dispara</p>
+        </figcaption>
+      </figure>
+      <figure class="vista">
+        <button class="vista__marco" type="button" data-animacion="media/vesna/agachada.webp" data-portada="media/vesna/agachada-portada.webp" aria-pressed="false">
+          <img src="media/vesna/agachada-portada.webp" width="480" height="360" alt="Vesna: agacharse y rodilla a tierra" loading="lazy">
+          <span class="vista__boton" aria-hidden="true">Ver animación</span>
+        </button>
+        <figcaption>
+          <h3 class="vista__nombre">Agacharse y rodilla a tierra</h3>
+          <p class="vista__texto">La base del sigilo. Rodilla en tierra deja la muleta tumbada a su lado.</p>
+          <p class="vista__control"><kbd>C</kbd> agacharse; mantener para la rodilla a tierra</p>
+        </figcaption>
+      </figure>
+      <figure class="vista">
+        <button class="vista__marco" type="button" data-animacion="media/vesna/trepar-cintura.webp" data-portada="media/vesna/trepar-cintura-portada.webp" aria-pressed="false">
+          <img src="media/vesna/trepar-cintura-portada.webp" width="480" height="360" alt="Vesna: trepar hasta la cintura" loading="lazy">
+          <span class="vista__boton" aria-hidden="true">Ver animación</span>
+        </button>
+        <figcaption>
+          <h3 class="vista__nombre">Trepar hasta la cintura</h3>
+          <p class="vista__texto">Deja la muleta arriba, se sienta en el borde y gira la pierna.</p>
+          <p class="vista__control"><kbd>Espacio</kbd> ante un borde trepable</p>
+        </figcaption>
+      </figure>
+      <figure class="vista">
+        <button class="vista__marco" type="button" data-animacion="media/vesna/trepar-alto.webp" data-portada="media/vesna/trepar-alto-portada.webp" aria-pressed="false">
+          <img src="media/vesna/trepar-alto-portada.webp" width="480" height="360" alt="Vesna: trepar hasta dos metros" loading="lazy">
+          <span class="vista__boton" aria-hidden="true">Ver animación</span>
+        </button>
+        <figcaption>
+          <h3 class="vista__nombre">Trepar hasta dos metros</h3>
+          <p class="vista__texto">Sube la muleta, se iza a pulso empujando con el pie y rueda sobre la cadera.</p>
+          <p class="vista__control"><kbd>Espacio</kbd> ante un borde trepable</p>
+        </figcaption>
+      </figure>
+    </div>
+
+    <p class="vistas__nota">
+      Todo lo anterior está aprobado sobre vídeo y probado en el editor.
+      Pendiente: probar el mando y marcar bordes trepables en los niveles.
+      Detalle en
+      <a href="https://github.com/XxFenixDCxX/confines-salvajes/blob/main/design/vesna-modelo-y-animacion.md">design/vesna-modelo-y-animacion.md</a>.
+    </p>
   </section>
 
   <section id="mundo" class="seccion">
@@ -324,13 +443,13 @@
     <div class="assets__rejilla">
       <article class="asset-card">
         <p class="asset-card__categoria">Personaje</p>
-        <h3 class="asset-card__nombre">Vesna — malla base</h3>
-        <p class="asset-card__fuente">Free Pack - Female Base Mesh — PolyOne Studio</p>
-        <p class="asset-card__anim"><strong>Animaciones:</strong> ninguna incluida — se retargetizan desde Mixamo (andar, correr con muletas, combate con ballesta/espada).</p>
-        <p class="asset-card__nota">Pendiente: vestuario, ajuste de la pierna y prop de la muleta (sin candidato todavía). Sin visor 3D público todavía — solo enlace.</p>
+        <h3 class="asset-card__nombre">Vesna — cuerpo y vestuario</h3>
+        <p class="asset-card__fuente">Universal Base Characters + Modular Character Outfits - Fantasy — Quaternius (CC0)</p>
+        <p class="asset-card__anim"><strong>Animaciones:</strong> propias, calculadas por código. Las de Mixamo se probaron y se descartaron.</p>
+        <p class="asset-card__nota">Ya en el juego: montada en Blender a partir de los packs, sin pierna derecha por encima de la rodilla y con dos aspectos.</p>
         <div class="asset-card__pie">
-          <span class="asset-card__precio">Gratis</span>
-          <a class="asset-card__enlace" href="https://stlfinder.com/model/whale/6148880">Ver modelo ↗</a>
+          <span class="asset-card__precio">Gratis (CC0)</span>
+          <a class="asset-card__enlace" href="https://quaternius.com">Quaternius ↗</a>
         </div>
       </article>
 
@@ -467,7 +586,7 @@
         <p class="asset-card__categoria">Prop — Vesna</p>
         <h3 class="asset-card__nombre">Muleta / bastón</h3>
         <p class="asset-card__fuente">Modelado a medida (concept mesh propio)</p>
-        <p class="asset-card__anim"><strong>Animaciones:</strong> n/a — prop estático, sin riguear todavía.</p>
+        <p class="asset-card__anim"><strong>Animaciones:</strong> ya en el juego como muleta telescópica: dos piezas rígidas que deslizan, nunca se estiran.</p>
         <p class="asset-card__nota">Bastón tosco e improvisado (no una muleta médica sofisticada): madera con torcedura natural, agarre de cuerda/cuero, contera de metal reciclado y mango en "T". Fichero en <code>design/assets/muleta-vesna-concept.obj</code>. No viene de ningún pack — no hay visor.</p>
         <div class="asset-card__pie">
           <span class="asset-card__precio">Gratis (original)</span>
@@ -494,7 +613,7 @@
     <dl class="ficha-tecnica">
       <div class="ficha-tecnica__item">
         <dt>Motor</dt>
-        <dd>Unreal Engine</dd>
+        <dd>Unreal Engine 5.8.4</dd>
       </div>
       <div class="ficha-tecnica__item">
         <dt>Plataforma objetivo</dt>

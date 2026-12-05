@@ -84,8 +84,8 @@
 - La cuña es decorativa (sin animación de ponerla).
 
 ## Siguiente tanda (pedida el 2026-12-05)
-El usuario probó a mano `1`, `2` y `Q`: todo bien. **No hacer push hasta que el
-personaje esté terminado** (animaciones y mecánicas básicas; pueden salir más).
+Terminada: probada por el usuario en el editor (2026-12-05), con bordes de prueba
+para trepar, y subida a `main`. Pueden salir más mecánicas. Mando sin probar.
 
 ### Ataque y disparo
 Hecho y **aprobado en vídeo** (2026-12-05). Por código, apoyada en la muleta y el pie,
@@ -112,7 +112,7 @@ Sin daño a enemigos ni mira en pantalla todavía.
   estira; el virote, `Virote`.
 - Apuntando solo avanza, a 70 cm/s, mirando hacia la cámara.
 - Captura: `-VesnaShots -VesnaAtaque` y `-VesnaShots -VesnaRecarga`.
-- Sin probar a mano por el usuario: ratón y gatillos.
+- Sin probar: gatillos del mando.
 
 ### Agacharse
 Hecho y **aprobado en vídeo** (2026-12-05), como base del sigilo. Reptar queda fuera.
@@ -127,7 +127,7 @@ Hecho y **aprobado en vídeo** (2026-12-05), como base del sigilo. Reptar queda 
   en espejo los dedos izquierdos, `RelaxRightHand`); con espada, la izquierda igual; con ballesta, la
   izquierda la sujeta bajo la cureña y al apuntar envuelve la empuñadura.
 - Captura: `-VesnaShots -VesnaAgachada`. Vídeo local: `Saved/vesna-agachada.mp4`.
-- Sin probar a mano por el usuario: `C` y `B`.
+- Sin probar: botón `B` del mando.
 
 ### Trepar
 Hecho y **aprobado en vídeo** (2026-12-05). `Espacio` ante un borde trepable; sin borde, salta como siempre.
@@ -148,7 +148,7 @@ Al final recoge la muleta con el gesto de rodilla a tierra y se pone en pie.
   busca el borde, la arrima y mueve el cuerpo.
 - Captura: `-VesnaShots -VesnaTrepar` (con `-VesnaCerca`, las manos). Crea los bloques al vuelo.
   Vídeo local: `Saved/vesna-trepar.mp4`.
-- Todavía no hay bordes marcados en ningún nivel. Sin probar a mano por el usuario: `Espacio` y el mando.
+- Todavía no hay bordes marcados en ningún nivel. Sin probar: el mando.
 
 ### Dashboard (`docs/`)
 Dejar reflejado todo lo hecho y añadir vistas previas de cómo se va viendo. Ojo:
