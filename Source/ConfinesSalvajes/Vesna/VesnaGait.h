@@ -70,6 +70,10 @@ struct FVesnaGaitState
 	float Draw = 0.f;
 	/** Arma que está sacando, empuñando o guardando */
 	EVesnaWeapon Weapon = EVesnaWeapon::Sword;
+	/** 0 = en pie, 1 = agachada */
+	float Crouch = 0.f;
+	/** 0 = agachada, 1 = rodilla a tierra con la muleta tumbada al lado */
+	float Kneel = 0.f;
 	/** 0 = en el suelo, 1 = en el aire */
 	float Air = 0.f;
 	FVesnaAttackState Attack;
@@ -83,13 +87,14 @@ struct FVesnaGaitState
 	float WalkStride = 105.f;
 	float RunStride = 210.f;
 	float CombatStride = 125.f;
+	float CrouchStride = 60.f;
 	/** Acorta los pasos al arrancar y frenar */
 	float StrideScale = 1.f;
 
 	/** Zancada que corresponde a la mezcla actual: la fase avanza con ella */
 	float CurrentStride() const
 	{
-		return StrideScale * FMath::Lerp(FMath::Lerp(WalkStride, RunStride, Run), CombatStride, Body());
+		return StrideScale * FMath::Lerp(FMath::Lerp(FMath::Lerp(WalkStride, RunStride, Run), CombatStride, Body()), CrouchStride, Crouch);
 	}
 };
 
@@ -122,6 +127,21 @@ struct FVesnaTargets
 	/** Muñeca izquierda en modo movimiento (brazo libre) */
 	FVector FreeHand = FVector(27.f, 2.f, 88.f);
 
+	/**
+	 *  Rodilla a tierra. CrutchLower: cuánto la ha bajado la mano que la sujeta (con arma, la izquierda, y el
+	 *  travesaño va de la axila a HeldTop). CrutchLay: cuánto ha caído, ya suelta, hasta quedar tumbada
+	 */
+	float CrutchLower = 0.f;
+	FVector HeldTop = FVector::ZeroVector;
+	float CrutchLay = 0.f;
+	FVector LaidTip = FVector::ZeroVector, LaidTop = FVector::ZeroVector;
+	/** Rodilla a tierra sin arma: cuánto se abre el puño derecho al soltar la muleta */
+	float RightOpen = 0.f;
+	FVector RightRestWrist = FVector::ZeroVector;
+	/** Rodilla a tierra con arma: la izquierda deja la muleta y descansa (o sujeta la ballesta) */
+	float LeftRest = 0.f;
+	FVector LeftRestWrist = FVector::ZeroVector;
+
 	/** Modo arma: centro del puño derecho y dirección de la hoja */
 	FVector WeaponGrip = FVector(-24.f, 26.f, 106.f);
 	FVector WeaponDir = FVector(0.1f, 0.55f, 0.83f);
@@ -138,6 +158,9 @@ struct FVesnaTargets
 	FQuat AttackRotation = FQuat::Identity;
 	FVector AttackPole = FVector(-1.f, 0.f, 0.f);
 	bool bAttackOnPelvis = false;
+
+	/** 0 = en guardia, 1 = ballesta apuntada */
+	float Aim = 0.f;
 
 	/** Recarga. LeftOff: la izquierda suelta el fuste y coge un virote. LeftToBow: lo lleva a la ballesta */
 	float LeftOff = 0.f, LeftToBow = 0.f;
@@ -237,6 +260,10 @@ namespace VesnaGait
 	constexpr float RunFootDuty = 0.3f;
 	constexpr float RunCrutchDuty = 0.28f;
 	constexpr float CombatDuty = 0.56f;
+	constexpr float CrouchDuty = 0.7f;
+	/** Segundos que tarda en agacharse y en apoyar la rodilla */
+	constexpr float CrouchTime = 0.45f;
+	constexpr float KneelTime = 0.9f;
 	/** Momento en que la contera toca el suelo */
 	constexpr float CrutchStrike = 0.45f;
 

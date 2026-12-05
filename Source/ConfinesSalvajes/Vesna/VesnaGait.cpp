@@ -85,6 +85,8 @@ namespace VesnaGait
 			Point(Out.FreeHand, B.FreeHand);
 			Point(Out.WeaponGrip, B.WeaponGrip);
 			Point(Out.WeaponDir, B.WeaponDir);
+			Point(Out.WeaponFingers, B.WeaponFingers);
+			Point(Out.WeaponPole, B.WeaponPole);
 			Number(Out.Combat, B.Combat);
 			return Out;
 		}
@@ -291,6 +293,145 @@ namespace VesnaGait
 		}
 	}
 
+	namespace
+	{
+		/** Agachada con la muleta: cadera abajo y la muleta abierta hacia fuera, como tercer apoyo */
+		void CrouchCrutch(FVesnaTargets& Out)
+		{
+			Out.PelvisOffset += FVector(-0.5f, -7.f, -31.f);
+			Out.PelvisPitch += 9.f;
+			Out.SpinePitch += 20.f;
+			Out.HeadPitch -= 5.f;
+			Out.HikeRight = 3.f;
+			Out.StumpFlex += 22.f;
+			Out.StumpAbduct += 4.f;
+			Out.Ankle = FVector(9.f, 3.f, AnkleHeight);
+			Out.CrutchTip = FVector(-64.f, 36.f, 0.f);
+			Out.CrutchGrip = FVector(-31.f, 14.f, 0.f);
+			Out.FreeHand += FVector(1.f, 17.f, -36.f);
+		}
+
+		/** Agachada en guardia: la muleta telescópica se recoge bajo la axila */
+		void CrouchArmed(FVesnaTargets& Out)
+		{
+			Out.PelvisOffset += FVector(1.f, -5.f, -28.f);
+			Out.PelvisPitch += 8.f;
+			Out.SpinePitch += 13.f;
+			Out.HeadPitch -= 3.f;
+			Out.HikeLeft -= 4.f;
+			Out.StumpFlex += 20.f;
+			Out.StumpAbduct += 4.f;
+			Out.Ankle = FVector(0.f, 7.f, AnkleHeight);
+			Out.CrutchTip = FVector(44.f, 12.f, 0.f);
+			Out.WeaponGrip += FVector(-1.f, 4.f, -27.f);
+		}
+
+		/** Avanzar agachada: adelanta la muleta y después desliza el pie, sin saltitos */
+		FVesnaTargets Creep(const FVesnaTargets& Still, float P, float Stride, bool bArmed)
+		{
+			float FootOffset, FootSwing, TipOffset, TipSwing;
+			Contact(P, 0.f, Stride, CrouchDuty, 0.2f, FootOffset, FootSwing);
+			Contact(P, 0.5f, Stride, CrouchDuty, 0.2f, TipOffset, TipSwing);
+
+			FVesnaTargets Out = Still;
+			// El peso pasa del pie a la muleta sin subir ni bajar apenas
+			const float Side = bArmed ? -1.f : 1.f;
+			Out.PelvisOffset += FVector(-3.f * Side * Wave(P, 0.35f), 3.f * Wave(P, 0.35f, 2.f), 1.4f * Wave(P, 0.2f, 2.f));
+			Out.PelvisYaw += 6.f * Wave(P, 0.f);
+			Out.SpineYaw -= 8.f * Wave(P, 0.02f);
+			Out.SpinePitch += 3.f * Wave(P, 0.7f, 2.f);
+			const float Slide = FootSwing >= 0.f ? FMath::Sin(UE_PI * FootSwing) : 0.f;
+			PlaceFoot(Out, Still.Ankle.X, Still.Ankle.Y + FootOffset, 2.5f * Slide, 6.f * Slide, FootSwing);
+			const float Arc = TipSwing >= 0.f ? FMath::Sin(UE_PI * TipSwing) : 0.f;
+			Out.CrutchTip += FVector(0.f, TipOffset, 6.f * Arc);
+			Out.CrutchGrip.Y += 0.3f * TipOffset;
+			Out.FreeHand.Y -= 8.f * Wave(P, 0.04f);
+			return Out;
+		}
+
+		/**
+		 *  Rodilla a tierra: apoya la rodilla, tumba la muleta al lado (a la izquierda si va armada) y queda quieta.
+		 *  Con la ballesta, la izquierda la sujeta por debajo
+		 */
+		void ApplyKneel(float Kneel, float Time, bool bArmed, FVesnaTargets& Out)
+		{
+			if (Kneel <= 0.f)
+			{
+				return;
+			}
+			const float Down = FMath::SmoothStep(0.f, 0.75f, Kneel);
+			// La baja sin soltarla y la deja caer los últimos centímetros
+			const float Lower = FMath::SmoothStep(0.12f, 0.66f, Kneel);
+			const float Lay = FMath::SmoothStep(0.66f, 0.8f, Kneel);
+			const float Rest = FMath::SmoothStep(0.76f, 1.f, Kneel);
+			const float Breath = FMath::Sin(Time * 1.7f);
+			// Al dejarla se inclina hacia ese lado
+			const float Reach = FMath::Sin(UE_PI * FMath::Clamp((Kneel - 0.32f) / 0.68f, 0.f, 1.f));
+			const float Side = bArmed ? 1.f : -1.f;
+
+			const auto Number = [Down](float& Value, float Goal) { Value = FMath::Lerp(Value, Goal, Down); };
+			Out.PelvisOffset = FMath::Lerp(Out.PelvisOffset, FVector(3.f, -4.f, -47.f + 0.4f * Breath), Down);
+			Number(Out.PelvisPitch, 6.f);
+			Number(Out.PelvisRoll, 0.f);
+			Number(Out.SpinePitch, 10.f + 0.8f * Breath);
+			Number(Out.HikeLeft, 0.f);
+			Number(Out.HikeRight, 0.f);
+			Number(Out.StumpFlex, 12.f);
+			Number(Out.StumpAbduct, 8.f);
+			Out.SpinePitch += 22.f * Reach;
+			Out.SpineRoll += 24.f * Side * Reach;
+			// La pierna: rodilla en el suelo por delante, pie atrás sobre los dedos
+			Out.Ankle = FMath::Lerp(Out.Ankle, FVector(8.f, -37.f, 13.f), Down);
+			// Pasa levantado, no arrastrando a través del suelo
+			Out.Ankle.Z += 5.f * FMath::Sin(UE_PI * Down);
+			Number(Out.FootPitch, 62.f);
+			Number(Out.ToeBend, 55.f);
+
+			// Baja el travesaño junto a ella mientras la contera resbala hacia delante: mide siempre lo mismo.
+			// Armada, parte de la axila; si no, de la mano
+			const FVector From = bArmed ? FVector(18.f, 3.f, 82.f) : Out.CrutchGrip;
+			const FVector Low(38.f * Side, 16.f, 28.f);
+			const FVector Held = FMath::Lerp(From, Low, Lower);
+			const FVector2D Before = FVector2D(Out.CrutchTip.X - From.X, Out.CrutchTip.Y - From.Y).GetSafeNormal();
+			const FVector2D Heading = FMath::Lerp(Before, FVector2D(0.03f * Side, 1.f), Lower).GetSafeNormal();
+			const float Radius = FMath::Sqrt(FMath::Max(FMath::Square(CrutchLength) - FMath::Square(Held.Z - Out.CrutchTip.Z * (1.f - Lower)), 0.f));
+			Out.CrutchTip = FVector(Held.X + Heading.X * Radius, Held.Y + Heading.Y * Radius, Out.CrutchTip.Z * (1.f - Lower));
+
+			Out.CrutchLower = Lower;
+			Out.HeldTop = Low;
+			Out.CrutchLay = Lay;
+			const FVector Along(0.03f * Side, 1.f, 0.f);
+			const float Far = FMath::Sqrt(FMath::Square(CrutchLength) - FMath::Square(Low.Z));
+			Out.LaidTip = FVector(Low.X, Low.Y, 3.f) + Along * Far;
+			Out.LaidTop = Out.LaidTip - Along.GetSafeNormal() * CrutchLength;
+			if (bArmed)
+			{
+				if (Out.Weapon == EVesnaWeapon::Crossbow)
+				{
+					// A dos manos: la trae al centro y apunta algo cruzada, para que la izquierda llegue a la cureña
+					Out.WeaponGrip = FMath::Lerp(Out.WeaponGrip, FVector(-15.f, 28.f, 76.f + 0.5f * Breath), Down);
+					Out.WeaponDir = FMath::Lerp(Out.WeaponDir, FVector(0.15f, -0.1f, 1.f), Down);
+					Out.WeaponFingers = FMath::Lerp(Out.WeaponFingers, FVector(0.45f, 1.f, 0.f), Down);
+				}
+				else
+				{
+					Out.WeaponGrip = FMath::Lerp(Out.WeaponGrip, FVector(-24.f, 30.f, 66.f + 0.5f * Breath), Down);
+				}
+				Out.LeftRest = Rest;
+				Out.LeftRestWrist = FVector(21.f, 13.f, 47.f + 0.4f * Breath);
+			}
+			else
+			{
+				// La derecha baja con el mango y, al soltarlo, descansa sobre el muslo
+				const FVector Thigh(-17.f, 16.f, 47.f);
+				Out.CrutchGrip = FMath::Lerp(Held, Thigh, Rest);
+				Out.RightOpen = Rest;
+				Out.RightRestWrist = FVector(-21.f, 14.f, 47.f + 0.4f * Breath);
+				Out.FreeHand = FMath::Lerp(Out.FreeHand, FVector(19.f, 17.f, 48.f), Down);
+			}
+		}
+	}
+
 	FVesnaDrawPhases DrawPhases(float Draw)
 	{
 		const auto Span = [Draw](float From, float To) { return Smooth((Draw - From) / (To - From)); };
@@ -325,6 +466,25 @@ namespace VesnaGait
 			// Ladeada hacia dentro, como se sostiene a una mano: el arco se ve
 			Armed.WeaponDir = FVector(0.35f, -0.05f, 1.f);
 			Armed.WeaponFingers = FVector(0.1f, 1.f, 0.f);
+		}
+		const float Crouch = Smooth(State.Crouch);
+		if (Crouch > 0.f)
+		{
+			FVesnaTargets LowCrutch = CrutchIdle(State.Time);
+			CrouchCrutch(LowCrutch);
+			LowCrutch = Blend(LowCrutch, Creep(LowCrutch, P, State.CrouchStride * State.StrideScale, false), Move);
+			Crutch = Blend(Crutch, LowCrutch, Crouch);
+
+			FVesnaTargets LowArmed = CombatIdle(State.Time);
+			if (State.Weapon == EVesnaWeapon::Crossbow)
+			{
+				LowArmed.WeaponGrip += FVector(4.f, -2.f, 6.f);
+				LowArmed.WeaponDir = Armed.WeaponDir;
+				LowArmed.WeaponFingers = Armed.WeaponFingers;
+			}
+			CrouchArmed(LowArmed);
+			LowArmed = Blend(LowArmed, Creep(LowArmed, P, State.CrouchStride * State.StrideScale, true), Move);
+			Armed = Blend(Armed, LowArmed, Crouch);
 		}
 		FVesnaTargets Out = Blend(Crutch, Armed, Smooth(State.Body()));
 		Out.CrutchGrip = Crutch.CrutchGrip;
@@ -367,7 +527,13 @@ namespace VesnaGait
 		const float Rise = FMath::Sqrt(FMath::Max(FMath::Square(CrutchLength) - DX * DX - DY * DY, FMath::Square(50.f)));
 		Out.CrutchGrip.Z = Tip.Z + Rise;
 
+		ApplyKneel(State.Kneel, State.Time, State.Draw > 0.5f, Out);
 		ApplyAttack(State.Attack, State.Weapon, Out);
+		// De rodillas apunta a dos manos: se pone más de frente y recoge algo el brazo para que la izquierda llegue
+		const float TwoHands = Out.Aim * Out.LeftRest;
+		Out.SpineYaw += 15.f * TwoHands;
+		Out.PelvisYaw += 6.f * TwoHands;
+		Out.WeaponGrip += FVector(3.f, -6.f, 0.f) * TwoHands;
 		return Out;
 	}
 }

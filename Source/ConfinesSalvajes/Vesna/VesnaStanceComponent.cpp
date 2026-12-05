@@ -10,6 +10,8 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
@@ -79,6 +81,10 @@ void UVesnaStanceComponent::BeginPlay()
 	if (Character)
 	{
 		AddTickPrerequisiteComponent(Character->GetMesh());
+		UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
+		Movement->NavAgentProps.bCanCrouch = true;
+		Movement->SetCrouchedHalfHeight(CrouchedHalfHeight);
+		LastHalfHeight = Character->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
 	}
 	SwordProp = CreateProp(SwordMesh, FTransform::Identity);
 	CrossbowProp = CreateProp(CrossbowMesh, FTransform::Identity);
@@ -116,6 +122,7 @@ void UVesnaStanceComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	PlaceWeapons();
 	PlaceBolt();
 	UpdateCombat(DeltaTime);
+	UpdatePosture(DeltaTime);
 	// Hasta que no recupera la muleta no puede correr
 	ApplySpeed();
 }
@@ -198,6 +205,84 @@ void UVesnaStanceComponent::PlaceBolt()
 	BoltProp->SetVisibility(Look == EVesnaLook::Merchant && Targets.Bolt != EVesnaBolt::None);
 }
 
+void UVesnaStanceComponent::PressCrouch()
+{
+	if (Combat.IsBusy())
+	{
+		return;
+	}
+	bCrouchHeld = true;
+	CrouchHeldFor = 0.f;
+	bCrouchUsed = Posture == EVesnaPosture::Standing;
+	if (bCrouchUsed)
+	{
+		SetPosture(EVesnaPosture::Crouched);
+	}
+}
+
+void UVesnaStanceComponent::ReleaseCrouch()
+{
+	if (bCrouchHeld && !bCrouchUsed)
+	{
+		SetPosture(Posture == EVesnaPosture::Kneeling ? EVesnaPosture::Crouched : EVesnaPosture::Standing);
+	}
+	bCrouchHeld = false;
+}
+
+void UVesnaStanceComponent::SetPosture(EVesnaPosture NewPosture)
+{
+	if (Posture == NewPosture || Combat.IsBusy())
+	{
+		return;
+	}
+	Posture = NewPosture;
+	if (ACharacter* Character = Cast<ACharacter>(GetOwner()))
+	{
+		if (Posture == EVesnaPosture::Standing)
+		{
+			Character->UnCrouch();
+		}
+		else
+		{
+			Character->Crouch();
+		}
+	}
+	ApplySpeed();
+}
+
+void UVesnaStanceComponent::UpdatePosture(float DeltaTime)
+{
+	ACharacter* Character = Cast<ACharacter>(GetOwner());
+	if (!Character)
+	{
+		return;
+	}
+
+	if (bCrouchHeld)
+	{
+		CrouchHeldFor += DeltaTime;
+		if (CrouchHeldFor >= 0.4f && Posture == EVesnaPosture::Crouched && Character->GetVelocity().Size2D() < 5.f)
+		{
+			bCrouchUsed = true;
+			SetPosture(EVesnaPosture::Kneeling);
+		}
+	}
+	// Al querer andar levanta la rodilla del suelo
+	if (Posture == EVesnaPosture::Kneeling && !Character->GetLastMovementInputVector().IsNearlyZero())
+	{
+		SetPosture(EVesnaPosture::Crouched);
+	}
+
+	const float HalfHeight = Character->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	CameraLift += LastHalfHeight - HalfHeight;
+	LastHalfHeight = HalfHeight;
+	CameraLift = FMath::FInterpTo(CameraLift, 0.f, DeltaTime, 7.f);
+	if (USpringArmComponent* Boom = Character->FindComponentByClass<USpringArmComponent>())
+	{
+		Boom->TargetOffset.Z = CameraLift;
+	}
+}
+
 void UVesnaStanceComponent::PressAttack()
 {
 	if (Stance == EVesnaStance::Combat)
@@ -216,7 +301,7 @@ void UVesnaStanceComponent::UpdateCombat(float DeltaTime)
 	}
 
 	const bool bReady = Combat.IsBusy()
-		|| (Stance == EVesnaStance::Combat && Anim->GetWeapon() == Weapon && Anim->GetDraw() >= 0.999f);
+		|| (Stance == EVesnaStance::Combat && Anim->GetWeapon() == Weapon && Anim->GetDraw() >= 0.999f && Anim->IsSettled());
 	if (const AController* Controller = Character->GetController())
 	{
 		Combat.SetAimPitch(FMath::Clamp(FRotator::NormalizeAxis(Controller->GetControlRotation().Pitch), -30.f, 35.f));
@@ -302,10 +387,23 @@ void UVesnaStanceComponent::PlantCrutch()
 	const FVector Armpit = Body->GetComponentTransform().TransformPosition(
 		Body->GetSocketTransform(TEXT("upperarm_l"), RTS_Component).GetLocation() + VesnaGait::ArmpitOffset);
 	const FVector Handover = Body->GetComponentTransform().TransformPosition(Targets.Handover);
-	const FVector Top = Targets.Transfer > 0.f ? FMath::Lerp(Handover, Armpit, Targets.Transfer) : Hand;
-	const FVector Tip = Body->GetComponentTransform().TransformPosition(Targets.CrutchTip);
+	FVector Top = Targets.Transfer > 0.f ? FMath::Lerp(Handover, Armpit, Targets.Transfer) : Hand;
+	// Armada y apoyando la rodilla, la izquierda la saca de la axila
+	if (Targets.Transfer >= 1.f && Targets.CrutchLower > 0.f)
+	{
+		Top = FMath::Lerp(Top, Body->GetComponentTransform().TransformPosition(Targets.HeldTop), Targets.CrutchLower);
+	}
+	FVector Tip = Body->GetComponentTransform().TransformPosition(Targets.CrutchTip);
+	// De rodillas la deja tumbada en el suelo
+	const float Lay = Targets.CrutchLay;
+	if (Lay > 0.f)
+	{
+		Top = FMath::Lerp(Top, Body->GetComponentTransform().TransformPosition(Targets.LaidTop), Lay);
+		Tip = FMath::Lerp(Tip, Body->GetComponentTransform().TransformPosition(Targets.LaidTip), Lay);
+	}
 	const FVector Axis = (Top - Tip).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-	const FQuat Rotation = FRotationMatrix::MakeFromZY(Axis, Character->GetActorForwardVector()).ToQuat();
+	const FVector Facing = FMath::Lerp(Character->GetActorForwardVector(), Character->GetActorRightVector(), Lay);
+	const FQuat Rotation = FRotationMatrix::MakeFromZY(Axis, Facing).ToQuat();
 
 	const FVector Size(1.f, 1.f, Scale);
 	CrutchProp->SetWorldTransform(FTransform(Rotation, Tip - Axis * TipZ * Scale, Size));
@@ -318,6 +416,11 @@ void UVesnaStanceComponent::SetStance(EVesnaStance NewStance)
 	if (Stance == NewStance || (NewStance == EVesnaStance::Combat && Look == EVesnaLook::Gardens))
 	{
 		return;
+	}
+	// Para cambiar de manos la muleta tiene que recogerla del suelo
+	if (Posture == EVesnaPosture::Kneeling)
+	{
+		SetPosture(EVesnaPosture::Crouched);
 	}
 
 	Stance = NewStance;
@@ -352,14 +455,23 @@ void UVesnaStanceComponent::DrawWeapon(EVesnaWeapon NewWeapon)
 void UVesnaStanceComponent::SetWantsToRun(bool bNewWantsToRun)
 {
 	bWantsToRun = bNewWantsToRun;
+	// Echar a correr la levanta
+	if (bWantsToRun && CanRun() && Posture != EVesnaPosture::Standing)
+	{
+		SetPosture(EVesnaPosture::Standing);
+	}
 	ApplySpeed();
 }
 
 float UVesnaStanceComponent::GetTargetSpeed() const
 {
-	if (Combat.IsBusy())
+	if (Combat.IsBusy() || Posture == EVesnaPosture::Kneeling)
 	{
 		return 0.f;
+	}
+	if (Posture == EVesnaPosture::Crouched)
+	{
+		return CrouchSpeed;
 	}
 	if (Combat.IsAiming())
 	{
@@ -384,10 +496,13 @@ void UVesnaStanceComponent::BindInput(UEnhancedInputComponent* Input)
 		ToggleStanceAction = NewObject<UInputAction>(this, TEXT("IA_VesnaToggleStance"));
 		SwordAction = NewObject<UInputAction>(this, TEXT("IA_VesnaSword"));
 		CrossbowAction = NewObject<UInputAction>(this, TEXT("IA_VesnaCrossbow"));
+		CrouchAction = NewObject<UInputAction>(this, TEXT("IA_VesnaCrouch"));
 		AttackAction = NewObject<UInputAction>(this, TEXT("IA_VesnaAttack"));
 		AimAction = NewObject<UInputAction>(this, TEXT("IA_VesnaAim"));
 		MappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Vesna"));
 
+		MappingContext->MapKey(CrouchAction, EKeys::C);
+		MappingContext->MapKey(CrouchAction, EKeys::Gamepad_FaceButton_Right);
 		MappingContext->MapKey(AttackAction, EKeys::LeftMouseButton);
 		MappingContext->MapKey(AttackAction, EKeys::Gamepad_RightTrigger);
 		MappingContext->MapKey(AimAction, EKeys::RightMouseButton);
@@ -403,6 +518,9 @@ void UVesnaStanceComponent::BindInput(UEnhancedInputComponent* Input)
 		MappingContext->MapKey(CrossbowAction, EKeys::Gamepad_DPad_Right);
 	}
 
+	Input->BindAction(CrouchAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::PressCrouch);
+	Input->BindAction(CrouchAction, ETriggerEvent::Completed, this, &UVesnaStanceComponent::ReleaseCrouch);
+	Input->BindAction(CrouchAction, ETriggerEvent::Canceled, this, &UVesnaStanceComponent::ReleaseCrouch);
 	Input->BindAction(AttackAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::PressAttack);
 	Input->BindAction(AttackAction, ETriggerEvent::Completed, this, &UVesnaStanceComponent::ReleaseAttack);
 	Input->BindAction(AttackAction, ETriggerEvent::Canceled, this, &UVesnaStanceComponent::ReleaseAttack);
@@ -422,6 +540,7 @@ void UVesnaStanceComponent::ApplySpeed()
 	if (const ACharacter* Character = Cast<ACharacter>(GetOwner()))
 	{
 		Character->GetCharacterMovement()->MaxWalkSpeed = GetTargetSpeed();
+		Character->GetCharacterMovement()->MaxWalkSpeedCrouched = GetTargetSpeed();
 	}
 }
 

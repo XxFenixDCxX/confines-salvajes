@@ -115,12 +115,26 @@ Sin daño a enemigos ni mira en pantalla todavía.
 - Sin probar a mano por el usuario: ratón y gatillos.
 
 ### Agacharse
-Posibilidad de agacharse (y posturas afines), como base de un sistema de sigilo
-posterior. Sin definir: proponer antes de construir.
+Hecho y **aprobado en vídeo** (2026-12-05), como base del sigilo. Reptar queda fuera.
+
+| Control | Postura |
+|---|---|
+| Toque de `C` (mando `B`) | Agacharse o levantarse. Con muleta: cadera baja y muleta abierta como tercer apoyo; avanza a 55 cm/s adelantando muleta y deslizando el pie. Con arma: muleta recogida bajo la axila; puede apuntar y disparar |
+| Mantener `C` estando quieta | Rodilla a tierra: baja la muleta con la mano y la suelta cerca del suelo, a un lado. Un toque o querer andar vuelve a agachada |
+
+- Correr la levanta; agachada no salta. La cápsula pasa de 90 a 64 de media altura y la cámara baja suave.
+- De rodillas: sin arma, las dos manos cuelgan relajadas (el puño derecho de la malla se abre copiando
+  en espejo los dedos izquierdos, `RelaxRightHand`); con espada, la izquierda igual; con ballesta, la
+  izquierda la sujeta bajo la cureña y al apuntar envuelve la empuñadura.
+- Captura: `-VesnaShots -VesnaAgachada`. Vídeo local: `Saved/vesna-agachada.mp4`.
+- Sin probar a mano por el usuario: `C` y `B`.
 
 ### Trepar
-Idea del usuario: deja el bastón arriba y después termina de subir la pared (o algo
-así). Sin definir: proponer antes de construir.
+Propuesta **aprobada** (2026-12-05), sin construir. `Espacio` ante un borde marcado como trepable; si
+lleva arma la guarda. Se arrima; alarga la muleta, la sube y la deja tumbada arriba; agarra el borde con
+las dos manos (saltito si es alto); se iza a pulso empujando con el pie; mete el codo, rueda la cadera y
+sube la pierna; recoge la muleta y se levanta con ella. Dos alturas: hasta la cintura (se sienta y gira
+las piernas) y hasta unos 2 m.
 
 ### Dashboard (`docs/`)
 Dejar reflejado todo lo hecho y añadir vistas previas de cómo se va viendo. Ojo:

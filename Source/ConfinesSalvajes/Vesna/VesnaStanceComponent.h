@@ -26,6 +26,16 @@ enum class EVesnaStance : uint8
 	Combat		UMETA(DisplayName = "Combate (arma)")
 };
 
+/** Cómo de baja está */
+UENUM(BlueprintType)
+enum class EVesnaPosture : uint8
+{
+	Standing	UMETA(DisplayName = "En pie"),
+	Crouched	UMETA(DisplayName = "Agachada"),
+	/** Rodilla a tierra y la muleta tumbada al lado: quieta y estable */
+	Kneeling	UMETA(DisplayName = "Rodilla a tierra")
+};
+
 /** Aspecto de Vesna según el momento de la historia */
 UENUM(BlueprintType)
 enum class EVesnaLook : uint8
@@ -64,6 +74,16 @@ public:
 	/** Arma elegida: la que saca al pasar a modo combate */
 	EVesnaWeapon GetWeapon() const { return Weapon; }
 
+	/** Botón de agacharse: un toque agacha o levanta; mantenido estando quieta, apoya la rodilla */
+	void PressCrouch();
+	void ReleaseCrouch();
+
+	UFUNCTION(BlueprintCallable, Category = "Vesna")
+	void SetPosture(EVesnaPosture NewPosture);
+
+	UFUNCTION(BlueprintPure, Category = "Vesna")
+	EVesnaPosture GetPosture() const { return Posture; }
+
 	/** Botón de atacar: ver FVesnaCombat */
 	void PressAttack();
 	void ReleaseAttack() { Combat.ReleaseAttack(); }
@@ -89,7 +109,7 @@ public:
 	bool CanRun() const { return Stance == EVesnaStance::Movement; }
 
 	UFUNCTION(BlueprintPure, Category = "Vesna")
-	bool IsRunning() const { return bWantsToRun && CanRun() && !IsHandlingWeapon(); }
+	bool IsRunning() const { return bWantsToRun && CanRun() && !IsHandlingWeapon() && Posture == EVesnaPosture::Standing; }
 
 	/** Todavía tiene el arma o la muleta a medio cambiar */
 	bool IsHandlingWeapon() const;
@@ -126,6 +146,18 @@ public:
 	/** Velocidad de salida del virote (cm/s) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Objetos", meta = (ClampMin = 0))
 	float BoltSpeed = 2200.f;
+
+	/** Velocidad avanzando agachada (cm/s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Velocidad", meta = (ClampMin = 0))
+	float CrouchSpeed = 55.f;
+
+	/** Distancia por ciclo avanzando agachada (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Animación", meta = (ClampMin = 20))
+	float CrouchStride = 60.f;
+
+	/** Media altura de la cápsula agachada (cm) */
+	UPROPERTY(EditAnywhere, Category = "Vesna|Cuerpo", meta = (ClampMin = 42))
+	float CrouchedHalfHeight = 64.f;
 
 	/** Distancia que avanza Vesna en un ciclo de andar con la muleta (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Animación", meta = (ClampMin = 20))
@@ -198,6 +230,7 @@ private:
 	/** Cuerda de la ballesta y virote, puesto o en la mano izquierda */
 	void PlaceBolt();
 	void UpdateCombat(float DeltaTime);
+	void UpdatePosture(float DeltaTime);
 	void ShootBolt();
 	UStaticMeshComponent* CreateProp(const TSoftObjectPtr<UStaticMesh>& Mesh, const FTransform& Offset);
 
@@ -219,6 +252,18 @@ private:
 	EVesnaWeapon Weapon = EVesnaWeapon::Sword;
 
 	FVesnaCombat Combat;
+
+	UPROPERTY(VisibleAnywhere, Category = "Vesna")
+	EVesnaPosture Posture = EVesnaPosture::Standing;
+
+	bool bCrouchHeld = false;
+	/** El toque que está en curso ya ha hecho algo: soltar no hace nada más */
+	bool bCrouchUsed = false;
+	float CrouchHeldFor = 0.f;
+	/** La cámara baja poco a poco aunque la cápsula cambie de golpe */
+	float CameraLift = 0.f;
+	float LastHalfHeight = 0.f;
+
 	/** Mientras apunta mira hacia donde mira la cámara */
 	bool bFacingCamera = false;
 
@@ -227,6 +272,9 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> StringProps;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> CrouchAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> AttackAction;

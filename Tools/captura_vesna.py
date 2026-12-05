@@ -14,6 +14,7 @@ else:
 // TEMPCAP
 #include "Camera/CameraActor.h"
 #include "ConfinesSalvajesCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Vesna/VesnaBolt.h"
 #include "Camera/CameraComponent.h"
@@ -90,6 +91,66 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 			for (const AActor* Bolt : All) UE_LOG(LogTemp, Warning, TEXT("VIROTE %d %s de %s"), F, *Bolt->GetActorLocation().ToCompactString(), *C->GetActorLocation().ToCompactString());
 		}
 		if (F > 975) FPlatformMisc::RequestExit(false);
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaAgachada")))
+	{
+		AConfinesSalvajesCharacter* V = Cast<AConfinesSalvajesCharacter>(C);
+		const auto Tap = [&](int32 At) { if (F == At) Stance->PressCrouch(); if (F == At + 3) Stance->ReleaseCrouch(); };
+		const auto Hold = [&](int32 At) { if (F == At) Stance->PressCrouch(); if (F == At + 25) Stance->ReleaseCrouch(); };
+		const auto Walk = [&](int32 From, int32 To) { if (F >= From && F < To) { PC->SetControlRotation(Face); V->DoMove(0.f, 1.f); if ((F - From) % 60 == 59) C->SetActorLocationAndRotation(Start, Face); } };
+		if (F == 55) PC->SetControlRotation(Face);
+		// Con la muleta: agacharse, avanzar, rodilla a tierra y levantarse
+		Tap(70); Walk(105, 195); Hold(215); Tap(300); Tap(340);
+		// Con la espada: sacar, agacharse, avanzar, tajo, rodilla a tierra
+		if (F == 370) { C->SetActorLocationAndRotation(Start, Face); Stance->DrawWeapon(EVesnaWeapon::Sword); }
+		Tap(415); Walk(440, 500);
+		if (F == 515) Stance->PressAttack(); if (F == 518) Stance->ReleaseAttack();
+		Hold(550);
+		if (F == 610) Stance->PressAttack(); if (F == 613) Stance->ReleaseAttack();
+		Tap(650);
+		// Con la ballesta: rodilla a tierra, apuntar, disparar y recargar; luego agachada
+		if (F == 670) Stance->DrawWeapon(EVesnaWeapon::Crossbow);
+		Hold(735);
+		if (F == 785) Stance->SetWantsToAim(true);
+		if (F == 815) Stance->PressAttack(); if (F == 818) Stance->ReleaseAttack();
+		if (F == 900) Stance->SetWantsToAim(false);
+		Tap(925);
+		if (F == 945) Stance->SetWantsToAim(true);
+		Walk(975, 1020);
+		if (F == 1030) Stance->SetWantsToAim(false);
+		if (F == 1045) Stance->SetStance(EVesnaStance::Movement);
+		Tap(1090);
+		const FVector Ahead = Face.Vector(), Side = FRotationMatrix(Face).GetUnitAxis(EAxis::Y);
+		FVector From = Ahead * 0.75f + Side * 0.66f;
+		if ((F >= 150 && F < 195) || (F >= 470 && F < 500) || (F >= 855 && F < 900)) From = Side + Ahead * 0.05f;
+		if ((F >= 255 && F < 300) || (F >= 575 && F < 650) || (F >= 975 && F < 1030)) From = Ahead * 0.8f - Side * 0.6f;
+		if (F == 56)
+		{
+			UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
+			Fill->SetupAttachment(Cam->GetRootComponent());
+			Fill->RegisterComponent();
+			Fill->SetIntensityUnits(ELightUnits::Candelas);
+			Fill->SetIntensity(45.f);
+			Fill->SetAttenuationRadius(1500.f);
+			Fill->SetCastShadows(false);
+		}
+		const FVector Feet = C->GetActorLocation() - FVector(0, 0, C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		const FVector Look = Feet + FVector(0, 0, 85) + Ahead * 15.f;
+		const FVector Eye = Look + From.GetSafeNormal() * 600.f + FVector(0, 0, 85);
+		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
+		PC->SetViewTarget(Cam);
+		if (F % 15 == 0)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("BAJA %d giro %.0f mando %.0f"), F, C->GetActorRotation().Yaw - Face.Yaw, PC->GetControlRotation().Yaw - Face.Yaw);
+			const USkeletalMeshComponent* M = C->GetMesh();
+			UE_LOG(LogTemp, Warning, TEXT("BAJA %d manos %.1f"), F, FVector::Dist(M->GetSocketLocation(TEXT("hand_l")), M->GetSocketLocation(TEXT("hand_r"))));
+			UE_LOG(LogTemp, Warning, TEXT("BAJA %d media %.0f rodilla %.1f tobillo %.1f cadera %.1f cabeza %.1f"), F, C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(),
+				M->GetSocketLocation(TEXT("calf_l")).Z - Feet.Z, M->GetSocketLocation(TEXT("foot_l")).Z - Feet.Z,
+				M->GetSocketLocation(TEXT("pelvis")).Z - Feet.Z, M->GetSocketLocation(TEXT("head")).Z - Feet.Z);
+		}
+		if (F >= 60) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
+		if (F > 1130) FPlatformMisc::RequestExit(false);
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaRecarga")))

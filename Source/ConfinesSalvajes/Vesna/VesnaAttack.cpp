@@ -168,6 +168,7 @@ namespace VesnaGait
 			const FVector Grip = Shoulder + Elevation.RotateVector(FVector(-7.f, 57.f - 6.f * Kick, 143.f + 2.5f * Kick) - Shoulder) + Bob;
 			const FQuat Recoil(FVector::XAxisVector, FMath::DegreesToRadians(16.f * Kick));
 
+			Out.Aim = A;
 			Out.WeaponGrip = FMath::Lerp(Out.WeaponGrip, Grip, A);
 			Out.WeaponDir = FMath::Lerp(Out.WeaponDir.GetSafeNormal(), (Elevation * Recoil).RotateVector(FVector(0.07f, 0.f, 1.f).GetSafeNormal()), A);
 			Out.WeaponFingers = FMath::Lerp(Out.WeaponFingers.GetSafeNormal(), (Elevation * Recoil).RotateVector(FVector::YAxisVector), A);
@@ -241,7 +242,9 @@ namespace VesnaGait
 		{
 			const FQuat Guard = HandOnBar(Out.WeaponDir, Out.WeaponFingers, true);
 			const FQuat Hand = FQuat::Slerp(Guard, Strike.Rotation, Strike.Weight);
-			Out.WeaponGrip = FMath::Lerp(Out.WeaponGrip, Strike.Grip, Strike.Weight);
+			// Agachada o de rodillas, baja con la cadera
+			const FVector Low(0.f, 0.f, FMath::Min(Out.PelvisOffset.Z - Strike.Pelvis.Z + 10.f, 0.f));
+			Out.WeaponGrip = FMath::Lerp(Out.WeaponGrip, Strike.Grip + Low, Strike.Weight);
 			Out.WeaponDir = Hand.GetAxisZ();
 			Out.WeaponFingers = -Hand.GetAxisX();
 			Out.WeaponPole = FMath::Lerp(Out.WeaponPole.GetSafeNormal(), Strike.Pole, Strike.Weight);

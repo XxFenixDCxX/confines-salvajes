@@ -32,6 +32,8 @@ public:
 
 	/** Cuánto va del gesto de sacar el arma (0 = muleta en la mano, 1 = en guardia) y de qué arma */
 	float GetDraw() const { return State.Draw; }
+	/** Ni agachándose ni apoyando la rodilla a medias */
+	bool IsSettled() const { return State.Kneel <= 0.f || State.Kneel >= 1.f; }
 	EVesnaWeapon GetWeapon() const { return State.Weapon; }
 
 	/** Avanza la zancada y calcula los objetivos (lo llama el proxy antes de evaluar) */

@@ -55,6 +55,23 @@ bool FVesnaStanceTest::RunTest(const FString& Parameters)
 	Stance->ToggleStance();
 	TestTrue(TEXT("Recuerda la última arma"), Stance->GetWeapon() == EVesnaWeapon::Crossbow);
 
+	Stance->ToggleStance();
+	Stance->PressCrouch();
+	Stance->ReleaseCrouch();
+	TestTrue(TEXT("Un toque la agacha"), Stance->GetPosture() == EVesnaPosture::Crouched);
+	TestEqual(TEXT("Agachada va despacio"), Movement->MaxWalkSpeed, Stance->CrouchSpeed);
+	Stance->PressCrouch();
+	Stance->ReleaseCrouch();
+	TestTrue(TEXT("Otro la levanta"), Stance->GetPosture() == EVesnaPosture::Standing);
+	Stance->SetPosture(EVesnaPosture::Kneeling);
+	TestEqual(TEXT("De rodillas no se desplaza"), Movement->MaxWalkSpeed, 0.f);
+	Stance->DrawWeapon(EVesnaWeapon::Sword);
+	TestTrue(TEXT("Para sacar el arma levanta la rodilla"), Stance->GetPosture() == EVesnaPosture::Crouched);
+	Stance->ToggleStance();
+	Stance->SetWantsToRun(true);
+	TestTrue(TEXT("Echar a correr la pone en pie"), Stance->GetPosture() == EVesnaPosture::Standing && Stance->IsRunning());
+	Stance->SetWantsToRun(false);
+
 	Stance->SetLook(EVesnaLook::Gardens);
 	TestTrue(TEXT("En los huertos no hay armas"), Stance->GetStance() == EVesnaStance::Movement);
 	Stance->DrawWeapon(EVesnaWeapon::Sword);
@@ -91,6 +108,20 @@ bool FVesnaGaitTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Largo de la muleta"), static_cast<float>(FVector::Dist(Targets.CrutchGrip, Targets.CrutchTip)), VesnaGait::CrutchLength, 0.1f);
 		TestTrue(TEXT("El pie no atraviesa el suelo"), Targets.Ankle.Z > 6.f);
 		TestTrue(TEXT("La contera no atraviesa el suelo"), Targets.CrutchTip.Z >= -0.01f);
+	}
+
+	// Agachada y avanzando, ni el pie ni la contera atraviesan el suelo, y el apoyo no patina
+	for (int32 Step = 0; Step < 100; ++Step)
+	{
+		FVesnaGaitState State;
+		State.Phase = Step / 100.f;
+		State.Move = 1.f;
+		State.Crouch = 1.f;
+		State.Draw = Step % 2 ? 1.f : 0.f;
+		const FVesnaTargets Targets = VesnaGait::Evaluate(State);
+		TestTrue(TEXT("Agachada: pie sobre el suelo"), Targets.Ankle.Z > 6.f);
+		TestTrue(TEXT("Agachada: contera sobre el suelo"), Targets.CrutchTip.Z >= -0.01f);
+		TestTrue(TEXT("Agachada: cadera baja"), Targets.PelvisOffset.Z < -25.f);
 	}
 
 	// El gesto de sacar el arma es continuo y sus fases van en orden

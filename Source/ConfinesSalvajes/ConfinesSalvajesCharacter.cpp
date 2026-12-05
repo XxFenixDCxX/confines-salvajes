@@ -107,7 +107,8 @@ void AConfinesSalvajesCharacter::Look(const FInputActionValue& Value)
 
 bool AConfinesSalvajesCharacter::CanJumpInternal_Implementation() const
 {
-	return !StanceComponent->GetCombat().IsBusy() && Super::CanJumpInternal_Implementation();
+	return !StanceComponent->GetCombat().IsBusy() && StanceComponent->GetPosture() == EVesnaPosture::Standing
+		&& Super::CanJumpInternal_Implementation();
 }
 
 void AConfinesSalvajesCharacter::DoMove(float Right, float Forward)
