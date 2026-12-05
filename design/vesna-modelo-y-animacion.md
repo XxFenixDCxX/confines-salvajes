@@ -83,6 +83,38 @@
   alta quedaba dentro del brazo.
 - La cuña es decorativa (sin animación de ponerla).
 
+## Siguiente tanda (pedida el 2026-12-05)
+El usuario probó a mano `1`, `2` y `Q`: todo bien. **No hacer push hasta que el
+personaje esté terminado** (animaciones y mecánicas básicas; pueden salir más).
+
+### Ataque y disparo
+Propuesta presentada; el usuario dijo de continuar con las animaciones de ataque sin
+pedir cambios. Por código, apoyada en la muleta y el pie, sin desplazarse.
+
+| Control | Movimiento | Duración |
+|---|---|---|
+| Clic izq. (mando `RT`) | Espada, tajo diagonal: sube sobre el hombro derecho, corta abajo a la izquierda girando el tronco y vuelve a guardia | 0,7 s |
+| Segundo clic antes de volver | Revés: desde abajo a la izquierda, corte horizontal hacia la derecha | 0,6 s |
+| Mantener clic izq. | Estocada: recoge el codo, carga en la muleta y lanza la punta con el cuerpo | 0,9 s |
+| Mantener clic der. (`LT`) | Ballesta, apuntar: algo de lado, a la altura del ojo, brazo casi extendido; avanza despacio | 0,3 s |
+| Clic izq. apuntando | Disparo: retroceso corto de muñeca y hombro, sale un virote visible | 0,3 s |
+| Automática tras disparar | Recarga a una mano, parada: la muleta aguanta sola en la axila, engancha el estribo en un gancho del cinturón, empuja para tensar y la izquierda pone el virote | 1,6 s |
+
+Hay que modelar virote y gancho. Sin daño a enemigos todavía.
+
+### Agacharse
+Posibilidad de agacharse (y posturas afines), como base de un sistema de sigilo
+posterior. Sin definir: proponer antes de construir.
+
+### Trepar
+Idea del usuario: deja el bastón arriba y después termina de subir la pared (o algo
+así). Sin definir: proponer antes de construir.
+
+### Dashboard (`docs/`)
+Dejar reflejado todo lo hecho y añadir vistas previas de cómo se va viendo. Ojo:
+`.mp4`, `.png` y `.jpg` van por Git LFS (`.gitattributes`) y GitHub Pages no sirve
+ficheros LFS; usar un formato fuera de LFS (p. ej. `.webp` o `.gif`) o resolverlo.
+
 ## Mejorable
 - Codo derecho al correr: ajustado (menos rebote de cadera y vuelco del tronco, la
   contera pasa por fuera en vez de subir, mango algo más cerca), **aprobado**
