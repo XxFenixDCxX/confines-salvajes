@@ -19,6 +19,12 @@ struct CONFINESSALVAJES_API FVesnaCombat
 	void ReleaseAttack();
 	void SetAimHeld(bool bHeld) { bAimHeld = bHeld; }
 
+	/** La hoja ha chocado en el instante ContactTime del golpe: se frena ahí y rebota */
+	void Impact(float ContactTime);
+
+	/** Coloca el golpe en un instante concreto: para buscar dónde choca la hoja */
+	void Scrub(float Time) { State.Time = Time; }
+
 	/** Avanza. bReady: el arma está en guardia. Devuelve true el fotograma en que sale el virote */
 	bool Update(float DeltaSeconds, bool bReady, EVesnaWeapon Weapon);
 

@@ -18,6 +18,10 @@
 #include "Vesna/VesnaCombat.h"
 #include "Vesna/VesnaGait.h"
 #include "Vesna/VesnaStanceComponent.h"
+#include "Vesna/VesnaSword.h"
+#include "Combat/CSHealthComponent.h"
+#include "Combat/CSTrainingDummy.h"
+#include "Kismet/GameplayStatics.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVesnaStanceTest, "ConfinesSalvajes.Vesna.Stance",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -354,6 +358,145 @@ bool FVesnaClimbTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Demasiado alto"), Climb->FindLedge(Ledge));
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVesnaHealthTest, "ConfinesSalvajes.Vesna.Vida",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVesnaHealthTest::RunTest(const FString& Parameters)
+{
+	FCSHealth Health;
+	Health.Grace = 0.8f;
+	TestEqual(TEXT("Recibe el daño"), Health.Take(25.f), 25.f);
+	TestEqual(TEXT("Protegida tras el golpe"), Health.Take(25.f), 0.f);
+	Health.Update(1.f);
+	TestEqual(TEXT("No baja de cero"), Health.Take(500.f), 75.f);
+	TestTrue(TEXT("Cae sin vida"), Health.IsDead());
+	Health.Reset();
+	TestTrue(TEXT("Se recupera entera"), !Health.IsDead() && Health.Current == Health.Max);
+
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	ACSTrainingDummy* Dummy = World->SpawnActor<ACSTrainingDummy>();
+	UGameplayStatics::ApplyPointDamage(Dummy, 25.f, FVector::ForwardVector, FHitResult(), nullptr, nullptr, nullptr);
+	TestEqual(TEXT("El blanco pierde vida con el daño de Unreal"), Dummy->GetHealth()->GetHealth(), 75.f);
+	for (int32 Index = 0; Index < 6; ++Index)
+	{
+		Dummy->Tick(1.f / 60.f);
+	}
+	TestTrue(TEXT("Se vence con el golpe"), Dummy->GetLean() > 1.f);
+	UGameplayStatics::ApplyPointDamage(Dummy, 200.f, FVector::ForwardVector, FHitResult(), nullptr, nullptr, nullptr);
+	TestTrue(TEXT("Se rompe"), Dummy->GetHealth()->IsDead());
+	for (int32 Index = 0; Index < 150; ++Index)
+	{
+		Dummy->Tick(1.f / 60.f);
+	}
+	TestTrue(TEXT("Queda tumbado"), FMath::IsNearlyEqual(Dummy->GetLean(), 76.f, 0.5f));
+	for (int32 Index = 0; Index < 60; ++Index)
+	{
+		Dummy->Tick(1.f / 60.f);
+	}
+	TestTrue(TEXT("Aparece uno entero"), !Dummy->GetHealth()->IsDead() && Dummy->GetLean() < 0.1f);
+
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVesnaImpactTest, "ConfinesSalvajes.Vesna.Impacto",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVesnaImpactTest::RunTest(const FString& Parameters)
+{
+	constexpr float Step = 1.f / 60.f;
+	// La hoja contra el blanco
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	ACSTrainingDummy* Dummy = World->SpawnActor<ACSTrainingDummy>(FVector(200.f, 0.f, 0.f), FRotator::ZeroRotator);
+
+	// La espada tumbada, apuntando al saco, avanzando 20 cm por fotograma
+	const auto Blade = [](float TipX)
+	{
+		TArray<FVector> Out;
+		VesnaSword::BladePoints(FTransform(FRotator(-90.f, 0.f, 0.f), FVector(TipX - 65.f, 0.f, 120.f)), Out);
+		return Out;
+	};
+	FHitResult Hit;
+	TestFalse(TEXT("Lejos no choca"), VesnaSword::Sweep(*World, Blade(100.f), Blade(120.f), nullptr, Hit));
+	// El saco empieza en X = 180 y la hoja tiene 1 cm de medio grosor
+	TestFalse(TEXT("Justo antes de llegar, tampoco"), VesnaSword::Sweep(*World, Blade(150.f), Blade(178.5f), nullptr, Hit));
+	TestTrue(TEXT("Al llegar, sí"), VesnaSword::Sweep(*World, Blade(150.f), Blade(179.5f), nullptr, Hit) && Hit.GetActor() == Dummy);
+	// De un lado al otro del poste en un solo fotograma: ni antes ni después lo toca
+	const auto Aside = [&Blade](float Y)
+	{
+		TArray<FVector> Out = Blade(210.f);
+		for (FVector& Point : Out) { Point.Y = Y; }
+		return Out;
+	};
+	TestTrue(TEXT("Un barrido rápido no se lo salta"), !VesnaSword::Touches(*World, Aside(-60.f), nullptr, Hit)
+		&& !VesnaSword::Touches(*World, Aside(60.f), nullptr, Hit) && VesnaSword::Sweep(*World, Aside(-60.f), Aside(60.f), nullptr, Hit));
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+
+	// El golpe se frena, desanda y vuelve a guardia sin saltos
+	for (const EVesnaAttack Attack : { EVesnaAttack::Slash, EVesnaAttack::Backhand, EVesnaAttack::Thrust })
+	{
+		FVesnaCombat Combat;
+		const auto Run = [&Combat](float Seconds)
+		{
+			for (float Time = 0.f; Time < Seconds; Time += Step)
+			{
+				Combat.Update(Step, true, EVesnaWeapon::Sword);
+			}
+		};
+		Combat.PressAttack();
+		if (Attack == EVesnaAttack::Thrust)
+		{
+			Run(FVesnaCombat::HoldTime + Step);
+		}
+		else
+		{
+			Combat.ReleaseAttack();
+			Run(Step);
+			if (Attack == EVesnaAttack::Backhand)
+			{
+				Combat.PressAttack();
+				Combat.ReleaseAttack();
+				Run(0.5f);
+			}
+		}
+		TestTrue(TEXT("Está golpeando"), Combat.GetState().Attack == Attack);
+		const FVector2f Window = VesnaGait::BladeWindow(Attack);
+		const float Contact = (Window.X + Window.Y) * 0.5f;
+		FVesnaGaitState State;
+		State.Draw = 1.f;
+		State.Weapon = EVesnaWeapon::Sword;
+		State.Attack = Combat.GetState();
+		State.Attack.Time = Contact;
+		FVesnaTargets Previous = VesnaGait::Evaluate(State);
+		Combat.Impact(Contact);
+		Combat.PressAttack();
+		Combat.ReleaseAttack();
+		int32 Frames = 0;
+		while (Combat.IsBusy() && Frames < 60)
+		{
+			State.Attack = Combat.GetState();
+			const FVesnaTargets Targets = VesnaGait::Evaluate(State);
+			TestTrue(TEXT("Rebotando no avanza el golpe"), State.Attack.Attack == Attack && State.Attack.Time <= Contact);
+			TestTrue(TEXT("La mano no salta"), FMath::Abs(Targets.AttackWeight - Previous.AttackWeight) < 0.2f
+				&& FVector::Dist(Targets.WeaponGrip, Previous.WeaponGrip) < 12.f);
+			Previous = Targets;
+			Combat.Update(Step, true, EVesnaWeapon::Sword);
+			++Frames;
+		}
+		TestTrue(TEXT("Vuelve a guardia pronto"), !Combat.IsBusy() && Frames <= FMath::CeilToInt(VesnaGait::ReboundTime / Step) + 1);
+		TestTrue(TEXT("Termina en guardia"), Previous.AttackWeight < 0.05f);
+		Run(Step);
+		TestFalse(TEXT("Un toque dado al rebotar no se guarda"), Combat.IsBusy());
+	}
 	return true;
 }
 

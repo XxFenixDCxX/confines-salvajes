@@ -55,6 +55,8 @@ struct FVesnaAttackState
 	float AimPitch = 0.f;
 	/** La ballesta tiene virote y la cuerda tensada */
 	bool bLoaded = true;
+	/** Segundos desde que la hoja chocó con algo en el instante Time; negativo si no ha chocado */
+	float Rebound = -1.f;
 };
 
 /** Entrada del cálculo */
@@ -253,7 +255,13 @@ namespace VesnaGait
 	/** Por dónde sujeta la izquierda el virote, desde su culata */
 	inline const FVector BoltPinch(-7.f, 0.f, 0.f);
 
+	/** Rebote al chocar la hoja: lo que dura en volver a la guardia y cuánto desanda primero (s) */
+	constexpr float ReboundTime = 0.42f;
+	constexpr float ReboundBack = 0.07f;
+
 	CONFINESSALVAJES_API float AttackDuration(EVesnaAttack Attack);
+	/** La hoja hace daño entre estos dos instantes del golpe (s). Vacío si el ataque no es de espada */
+	CONFINESSALVAJES_API FVector2f BladeWindow(EVesnaAttack Attack);
 
 	/**
 	 *  Orientación de una mano que empuña una barra, en un marco propio independiente del esqueleto.

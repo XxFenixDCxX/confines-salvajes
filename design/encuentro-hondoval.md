@@ -1,0 +1,87 @@
+# Primer encuentro en Hondoval
+
+Etapa actual (cada tanda en rama nueva desde `main`), en este orden: vida y daño, el Hurgador y
+Hondoval en bloques.
+
+## 1. Vida y daño (diseño aprobado, 2026-12-05)
+
+| | Valor |
+|---|---|
+| Vida de Vesna / del blanco | 100 / 100 |
+| Tajo / revés / estocada | 25 / 20 / 40 |
+| Virote | 35 |
+| Invulnerabilidad de Vesna tras un golpe | 0,8 s |
+
+Decidido: barra de vida pequeña que solo aparece al recibir daño; sin curación (la vida
+vuelve en el punto de control); la espada se frena y rebota contra lo sólido; al caer,
+reaparece en el último punto de control.
+
+| Parte | Estado |
+|---|---|
+| Salud común, blanco de pruebas y `Lvl_Pruebas` | Hecho y **aprobado** (2026-12-05) |
+| Impacto de la espada con rebote | Hecho y **aprobado en vídeo** (2026-12-05) |
+| Virote: daño y quedarse clavado en cuerpos | Pendiente |
+| Vesna recibe daño (se encoge hacia el lado contrario, corta apuntar y recargar, no trepando) | Pendiente |
+| Vesna cae: le falla el apoyo, suelta el arma, la muleta vuelca sobre la contera | Pendiente |
+
+### Cómo funciona lo hecho
+- `Combat/CSHealthComponent`: vida sobre el daño de Unreal (`ApplyPointDamage`).
+- `Combat/CSTrainingDummy`: saco en un poste; se vence con el golpe, enseña la vida, se
+  rompe y a los 3 s aparece uno entero. Un tope impide arrimarse más de lo que alcanza
+  la espada en guardia.
+- `Vesna/VesnaSword` y `UVesnaStanceComponent::TraceBlade`: si la hoja choca, busca
+  dentro del fotograma el instante en que toca, deja ahí la pose antes de dibujarla,
+  hace el daño (una vez por golpe) y rebota en 0,42 s. Sin chocar, los golpes no cambian.
+- Nivel: `/Game/Pruebas/Lvl_Pruebas`, creado con `Tools/crear_nivel_pruebas.py`.
+- Captura: `-VesnaShots -VesnaGolpe` en ese nivel; cámara con `-VesnaCerca`,
+  `-VesnaFrente` o `-VesnaIzquierda`. Vídeos locales: `Saved/vesna-golpe*.mp4`.
+
+### Conocido, sin corregir
+- El revés solo sale si el tajo no choca: al rebotar se corta el combo.
+- El blanco roto deja su tope invisible los 3 s que tarda en aparecer otro.
+- Por las medidas, andando pegada a un muro la punta de la espada en guardia puede
+  meterse en él (anterior a esta etapa; sin capturar).
+
+## 2. El Hurgador (esquema, sin aprobar en detalle)
+- Casi nunca se ve entero: hocico ciego y dos brazos largos articulados con garfio.
+- Madriguera: aro de tierra apisonada en forma de lágrima, con surcos hacia dentro.
+- Oculto → nota piel desnuda → asoma y tantea → agarra el tobillo → arrastra. Los golpes
+  le hacen soltar pero no lo matan: solo muere quemado desde dentro.
+- Animación por código. De packs descargados, como mucho la malla.
+
+Por decidir (recomendación primero):
+- Vesna va calzada: se descalza a propósito para hacerlo salir / un golpe le rompe la
+  polaina / rescata a alguien descalzo.
+- Quemarlo: de rodillas mete un hato con brea ardiendo / virote incendiario.
+- Si la arrastra dentro: cae / último forcejeo.
+- Modelo: propio, por script en Blender / malla de Quaternius (habría que descargar el
+  pack para elegirla; la web del autor dice CC0 y la ficha de Sketchfab marca CC BY).
+
+## 3. Hondoval en bloques (esquema)
+Nivel propio, por script: casa de Vesna → huertos con una madriguera vacía → linde con un
+borde bajo y uno alto marcados `Trepable` → paso con surcos y salientes de refugio →
+claro de la madriguera (encuentro y quema) → vuelta a la aldea.
+
+## Prólogo: guion propuesto (sin aprobar ni construir)
+
+| # | Plano | Qué pasa | Dur. |
+|---|---|---|---|
+| 1 | Detalle, interior | Unas botas pequeñas junto a la puerta; una voz adulta repite la advertencia | 4 s |
+| 2 | Detalle | Pies descalzos cruzan el umbral | 3 s |
+| 3 | General | La niña corre por los huertos, con las dos piernas | 5 s |
+| 4 | Medio, a su altura | Se para ante el aro en lágrima; no se lo cree | 4 s |
+| 5 | Detalle | Pone un pie en el surco | 3 s |
+| 6 | Desde dentro del agujero | Su silueta contra el cielo; algo se mueve delante | 3 s |
+| 7 | Detalle | El garfio se cierra en el tobillo derecho | 2 s |
+| 8 | Lateral | Cae y es arrastrada, clavando los dedos en la tierra | 5 s |
+| 9 | Subjetivo | Alguien llega corriendo desde las casas | 3 s |
+| 10 | Primer plano | La sujetan por los brazos; tiran de los dos lados | 4 s |
+| 11 | Sobre quien la salva | Mira el agujero, mira la herramienta, decide | 3 s |
+| 12 | Cielo | El golpe se oye, no se ve | 3 s |
+| 13 | Detalle | La pierna y el surco desaparecen bajo tierra | 4 s |
+| 14 | Corte | Años después: una sola bota, atada hasta la rodilla | 4 s |
+
+Exige al Hurgador: garfio capaz de agarrar un tobillo, arrastre a velocidad variable, soltar
+el cuerpo y llevarse la pierna, y cámara posible desde dentro de la madriguera. La niña
+necesitará modelo y carrera a dos piernas propios. Quién la salva está por decidir
+(propuesta: su madre, con una hoz).

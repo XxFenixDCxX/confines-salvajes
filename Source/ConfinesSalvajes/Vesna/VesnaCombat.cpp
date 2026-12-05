@@ -31,6 +31,18 @@ void FVesnaCombat::Start(EVesnaAttack Attack)
 {
 	State.Attack = Attack;
 	State.Time = 0.f;
+	State.Rebound = -1.f;
+}
+
+void FVesnaCombat::Impact(float ContactTime)
+{
+	if (VesnaGait::BladeWindow(State.Attack).Y <= 0.f || State.Rebound >= 0.f)
+	{
+		return;
+	}
+	State.Time = ContactTime;
+	State.Rebound = 0.f;
+	bPending = bQueuedSlash = bQueuedBackhand = false;
 }
 
 bool FVesnaCombat::Update(float DeltaSeconds, bool bReady, EVesnaWeapon Weapon)
@@ -38,7 +50,17 @@ bool FVesnaCombat::Update(float DeltaSeconds, bool bReady, EVesnaWeapon Weapon)
 	const bool bCrossbow = Weapon == EVesnaWeapon::Crossbow;
 	bool bFire = false;
 
-	if (State.Attack != EVesnaAttack::None)
+	if (State.Rebound >= 0.f)
+	{
+		// El golpe no avanza: no encadena ni guarda toques hasta volver a la guardia
+		State.Rebound += DeltaSeconds;
+		bPending = bQueuedSlash = bQueuedBackhand = false;
+		if (State.Rebound >= VesnaGait::ReboundTime)
+		{
+			Start(EVesnaAttack::None);
+		}
+	}
+	else if (State.Attack != EVesnaAttack::None)
 	{
 		State.Time += DeltaSeconds;
 		if (State.Attack == EVesnaAttack::Slash && bQueuedBackhand && State.Time >= VesnaGait::SlashChain)

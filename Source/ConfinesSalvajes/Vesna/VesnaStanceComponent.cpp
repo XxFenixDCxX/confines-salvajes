@@ -19,6 +19,8 @@
 #include "Misc/Parse.h"
 #include "Vesna/VesnaAnimInstance.h"
 #include "Vesna/VesnaBolt.h"
+#include "Vesna/VesnaSword.h"
+#include "Kismet/GameplayStatics.h"
 
 UVesnaStanceComponent::UVesnaStanceComponent()
 {
@@ -121,6 +123,7 @@ void UVesnaStanceComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	PlantCrutch();
 	PlaceWeapons();
 	PlaceBolt();
+	TraceBlade();
 	UpdateCombat(DeltaTime);
 	UpdatePosture(DeltaTime);
 	// Hasta que no recupera la muleta no puede correr
@@ -165,6 +168,79 @@ void UVesnaStanceComponent::PlaceWeapons()
 			: VesnaGait::Sheath(Each).GetRelativeTransform(UVesnaAnimInstance::RefTransform(Mesh, Socket)));
 		Prop->SetVisibility(Look == EVesnaLook::Merchant);
 	}
+}
+
+void UVesnaStanceComponent::PoseBlade(float Time, TArray<FVector>& Out)
+{
+	USkeletalMeshComponent* Body = CastChecked<ACharacter>(GetOwner())->GetMesh();
+	Combat.Scrub(Time);
+	Body->TickAnimation(0.f, false);
+	Body->RefreshBoneTransforms();
+	PlantCrutch();
+	PlaceWeapons();
+	VesnaSword::BladePoints(SwordProp->GetComponentTransform(), Out);
+}
+
+void UVesnaStanceComponent::TraceBlade()
+{
+	const FVesnaAttackState& State = Combat.GetState();
+	const FVector2f Window = VesnaGait::BladeWindow(State.Attack);
+	ACharacter* Character = Cast<ACharacter>(GetOwner());
+	if (!Character || !SwordProp || Window.Y <= 0.f || State.Rebound >= 0.f || State.Time > Window.Y + 0.1f)
+	{
+		LastBlade.Reset();
+		return;
+	}
+
+	const EVesnaAttack Attack = State.Attack;
+	const float Now = State.Time;
+	TArray<FVector> Blade;
+	VesnaSword::BladePoints(SwordProp->GetComponentTransform(), Blade);
+	const bool bKnown = LastBlade.Num() == Blade.Num() && LastBladeAttack == Attack && LastBladeTime < Now;
+	FHitResult Hit;
+	if (!(bKnown ? VesnaSword::Sweep(*GetWorld(), LastBlade, Blade, Character, Hit)
+		: VesnaSword::Touches(*GetWorld(), Blade, Character, Hit)))
+	{
+		LastBlade = Blade;
+		LastBladeAttack = Attack;
+		LastBladeTime = Now;
+		return;
+	}
+
+	// Entre el fotograma anterior (libre) y este (chocando), el último instante sin atravesar
+	float Free = bKnown ? LastBladeTime : Now;
+	float Blocked = Now;
+	TArray<FVector> Clear = bKnown ? LastBlade : Blade;
+	for (int32 Step = 0; Step < 7 && Blocked - Free > 0.0005f; ++Step)
+	{
+		const float Middle = (Free + Blocked) * 0.5f;
+		TArray<FVector> There;
+		PoseBlade(Middle, There);
+		FHitResult Found;
+		if (VesnaSword::Sweep(*GetWorld(), Clear, There, Character, Found))
+		{
+			Blocked = Middle;
+			Hit = Found;
+		}
+		else
+		{
+			Free = Middle;
+			Clear = There;
+		}
+	}
+	TArray<FVector> There;
+	PoseBlade(Free, There);
+
+	if (Hit.GetActor() && Blocked >= Window.X && Blocked <= Window.Y)
+	{
+		const float Damage = Attack == EVesnaAttack::Slash ? SlashDamage
+			: Attack == EVesnaAttack::Backhand ? BackhandDamage : ThrustDamage;
+		// Empuja alejándose de ella
+		const FVector Direction = (Hit.ImpactPoint - Character->GetActorLocation()).GetSafeNormal2D();
+		UGameplayStatics::ApplyPointDamage(Hit.GetActor(), Damage, Direction, Hit, Character->GetController(), Character, nullptr);
+	}
+	Combat.Impact(Free);
+	LastBlade.Reset();
 }
 
 void UVesnaStanceComponent::PlaceBolt()

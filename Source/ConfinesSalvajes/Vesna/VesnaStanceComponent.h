@@ -150,6 +150,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Objetos", meta = (ClampMin = 0))
 	float BoltSpeed = 2200.f;
 
+	/** Daño de cada golpe de espada */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Daño", meta = (ClampMin = 0))
+	float SlashDamage = 25.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Daño", meta = (ClampMin = 0))
+	float BackhandDamage = 20.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Daño", meta = (ClampMin = 0))
+	float ThrustDamage = 40.f;
+
 	/** Velocidad avanzando agachada (cm/s) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Velocidad", meta = (ClampMin = 0))
 	float CrouchSpeed = 55.f;
@@ -233,6 +243,13 @@ private:
 	/** Cuerda de la ballesta y virote, puesto o en la mano izquierda */
 	void PlaceBolt();
 	void UpdateCombat(float DeltaTime);
+	/**
+	 *  Mira si la hoja ha chocado al llegar a la pose de este fotograma. Si es así busca el instante en que toca,
+	 *  deja ahí la pose antes de que se dibuje, hace el daño y la hace rebotar
+	 */
+	void TraceBlade();
+	/** Recalcula ya la pose con el golpe en ese instante y da dónde queda la hoja */
+	void PoseBlade(float Time, TArray<FVector>& Out);
 	void UpdatePosture(float DeltaTime);
 	void ShootBolt();
 	UStaticMeshComponent* CreateProp(const TSoftObjectPtr<UStaticMesh>& Mesh, const FTransform& Offset);
@@ -249,6 +266,12 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "Vesna|Cuerpo")
 	EVesnaLook Look = EVesnaLook::Merchant;
+
+	/** Puntos de la hoja en el fotograma anterior, en el mundo; vacío si no está golpeando */
+	TArray<FVector> LastBlade;
+	/** ...y de qué golpe y en qué instante */
+	EVesnaAttack LastBladeAttack = EVesnaAttack::None;
+	float LastBladeTime = 0.f;
 
 	bool bWantsToRun = false;
 	bool bLocked = false;

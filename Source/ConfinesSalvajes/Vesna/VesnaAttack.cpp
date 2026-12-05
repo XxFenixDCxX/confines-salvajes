@@ -26,6 +26,17 @@ namespace VesnaGait
 		}
 	}
 
+	FVector2f BladeWindow(EVesnaAttack Attack)
+	{
+		switch (Attack)
+		{
+		case EVesnaAttack::Slash: return FVector2f(0.24f, 0.5f);
+		case EVesnaAttack::Backhand: return FVector2f(0.1f, 0.4f);
+		case EVesnaAttack::Thrust: return FVector2f(0.33f, 0.55f);
+		default: return FVector2f::ZeroVector;
+		}
+	}
+
 	namespace
 	{
 		float Ease(float From, float To, float X)
@@ -230,14 +241,27 @@ namespace VesnaGait
 			return;
 		}
 
+		// Si la hoja ha chocado, desanda un poco el golpe desde ahí y vuelve a la guardia sin completarlo
+		float Time = State.Time;
+		float Kept = 1.f;
+		if (State.Rebound >= 0.f)
+		{
+			Time = FMath::Max(Time - ReboundBack * Ease(0.f, 0.12f, State.Rebound), 0.f);
+			Kept = 1.f - Ease(0.08f, ReboundTime, State.Rebound);
+		}
+
 		FStrike Strike;
 		switch (State.Attack)
 		{
-		case EVesnaAttack::Slash: Strike = Slash(State.Time); break;
-		case EVesnaAttack::Backhand: Strike = Backhand(State.Time, State.ChainFrom); break;
-		case EVesnaAttack::Thrust: Strike = Thrust(State.Time); break;
+		case EVesnaAttack::Slash: Strike = Slash(Time); break;
+		case EVesnaAttack::Backhand: Strike = Backhand(Time, State.ChainFrom); break;
+		case EVesnaAttack::Thrust: Strike = Thrust(Time); break;
 		default: return;
 		}
+		Strike.Weight *= Kept;
+		Strike.Yaw *= Kept;
+		Strike.Pitch *= Kept;
+		Strike.Pelvis *= Kept;
 		if (State.Attack == EVesnaAttack::Thrust)
 		{
 			const FQuat Guard = HandOnBar(Out.WeaponDir, Out.WeaponFingers, true);

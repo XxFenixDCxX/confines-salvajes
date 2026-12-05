@@ -8,8 +8,9 @@ c='Source/ConfinesSalvajes/Vesna/VesnaStanceComponent.cpp'
 s=open(c).read()
 if sys.argv[1]=='off':
     a=s.index('// TEMPCAP'); b=s.index('\n}\n',s.index('static void VesnaCapture'))+3
-    s=s[:a]+s[b:]; s=s.replace('\n	VesnaCapture(GetOwner(), this);','')
+    s=s[:a]+s[b:]; s=s.replace('\n	VesnaCapture(GetOwner(), this);','').replace('\n	VesnaInside(GetOwner(), this);','')
 else:
+    assert '// TEMPCAP' not in s, 'la captura ya esta activada: usa off antes'
     s=s.replace('#include "Vesna/VesnaAnimInstance.h"\n','''#include "Vesna/VesnaAnimInstance.h"
 // TEMPCAP
 #include "Camera/CameraActor.h"
@@ -18,6 +19,10 @@ else:
 #include "Kismet/GameplayStatics.h"
 #include "Vesna/VesnaBolt.h"
 #include "Vesna/VesnaClimbComponent.h"
+#include "Vesna/VesnaSword.h"
+#include "Combat/CSHealthComponent.h"
+#include "Combat/CSTrainingDummy.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
@@ -25,6 +30,23 @@ else:
 #include "UnrealClient.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Paths.h"
+static void VesnaInside(AActor* Owner, UVesnaStanceComponent* Stance)
+{
+	if (!FParse::Param(FCommandLine::Get(), TEXT("VesnaGolpe"))) return;
+	static int32 F = 0; ++F;
+	const FVesnaAttackState& S = Stance->GetCombat().GetState();
+	TArray<UStaticMeshComponent*> Props; Owner->GetComponents(Props);
+	for (UStaticMeshComponent* Prop : Props)
+	{
+		if (F < 120 || !Prop->GetStaticMesh() || !Prop->GetStaticMesh()->GetName().EndsWith(TEXT("Espada"))) continue;
+		TArray<FVector> Blade; VesnaSword::BladePoints(Prop->GetComponentTransform(), Blade);
+		FHitResult Hit; FCollisionQueryParams Q(NAME_None, false, Owner);
+		if (Owner->GetWorld()->LineTraceSingleByChannel(Hit, Blade[0], Blade.Last(), ECC_Visibility, Q))
+			UE_LOG(LogTemp, Warning, TEXT("DENTRO %d %.1f cm ataque %d"), F, FVector::Dist(Hit.ImpactPoint, Blade.Last()), int32(S.Attack));
+		if (S.Attack != EVesnaAttack::None && S.Rebound >= 0.f && S.Rebound < 0.04f)
+			UE_LOG(LogTemp, Warning, TEXT("REBOTE %d ataque %d t %.3f punta %s"), F, int32(S.Attack), S.Time, *Blade.Last().ToCompactString());
+	}
+}
 static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 {
 	if (!FParse::Param(FCommandLine::Get(), TEXT("VesnaShots"))) return;
@@ -235,6 +257,83 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 		if (F > 1460) FPlatformMisc::RequestExit(false);
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaGolpe")))
+	{
+		// En Lvl_Pruebas: tajo, estocada, tajo y estocada contra el blanco hasta romperlo; luego el muro y agachada.
+		// Con -VesnaCerca la camara sigue el choque de cerca
+		const bool bClose = FParse::Param(FCommandLine::Get(), TEXT("VesnaCerca"));
+		AConfinesSalvajesCharacter* V = Cast<AConfinesSalvajesCharacter>(C);
+		static ACSTrainingDummy* D = nullptr; static float Yaw = 0.f; static float Health = 100.f;
+		const auto Place = [&](const FVector& Target, float Heading, float Distance)
+		{
+			Yaw = Heading; const FRotator R(0.f, Heading, 0.f);
+			C->SetActorLocationAndRotation(FVector(Target.X, Target.Y, C->GetActorLocation().Z) - R.Vector() * Distance, R);
+			C->GetCharacterMovement()->StopMovementImmediately();
+			PC->SetControlRotation(R);
+		};
+		if (F == 55)
+		{
+			TArray<AActor*> All; UGameplayStatics::GetAllActorsOfClass(C, ACSTrainingDummy::StaticClass(), All);
+			for (AActor* A : All) if (!D || A->GetActorLocation().Size2D() < D->GetActorLocation().Size2D()) D = Cast<ACSTrainingDummy>(A);
+		}
+		if (!D) return;
+		const FVector At = D->GetActorLocation(); const FVector Wall(150.f, 900.f, 0.f);
+		if (F == 60) { Place(At, 0.f, 170.f); Stance->DrawWeapon(EVesnaWeapon::Sword); }
+		if (F >= 100 && F < 140) V->DoMove(0.f, 1.f);
+		const auto Slash = [&](int32 T) { if (F == T) Stance->PressAttack(); if (F == T + 3) Stance->ReleaseAttack(); };
+		const auto Thrust = [&](int32 T) { if (F == T) Stance->PressAttack(); if (F == T + 25) Stance->ReleaseAttack(); };
+		Slash(165);
+		if (F == 220) Place(At, 0.f, 115.f); Thrust(235);
+		if (F == 295) Place(At, 0.f, 105.f); Slash(310);
+		Thrust(370);
+		if (F == 500) Place(Wall, 90.f, 95.f); Slash(515);
+		if (F == 575) Place(Wall, 90.f, 110.f); Thrust(590);
+		if (F == 650) { Place(At, 0.f, 115.f); Stance->PressCrouch(); } if (F == 653) Stance->ReleaseCrouch();
+		Thrust(690); Slash(750);
+		const FRotator R(0.f, Yaw, 0.f); const FVector Ahead = R.Vector(), Right = FRotationMatrix(R).GetUnitAxis(EAxis::Y);
+		if (F == 56)
+		{
+			UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
+			Fill->SetupAttachment(Cam->GetRootComponent());
+			Fill->RegisterComponent();
+			Fill->SetIntensityUnits(ELightUnits::Candelas);
+			Fill->SetIntensity(bClose ? 10.f : 30.f);
+			Fill->SetAttenuationRadius(1500.f);
+			Fill->SetCastShadows(false);
+		}
+		FVector Look = C->GetActorLocation() + Ahead * 65.f + FVector(0, 0, 10);
+		FVector Eye = Look + (Right * 0.9f + Ahead * 0.1f).GetSafeNormal() * 620.f + FVector(0, 0, 80);
+		if (bClose)
+		{
+			Look = C->GetActorLocation() + Ahead * 75.f + FVector(0, 0, F >= 650 ? 0.f : 28.f);
+			Eye = Look + (Right * 0.75f + Ahead * 0.15f + FVector(0, 0, 0.5f)).GetSafeNormal() * 330.f;
+		}
+		if (bClose) { Look = C->GetActorLocation() + Ahead * 55.f + FVector(0, 0, F >= 650 ? 5.f : 38.f); Eye = Look + (Eye - (C->GetActorLocation() + Ahead * 75.f + FVector(0, 0, F >= 650 ? 0.f : 28.f))).GetSafeNormal() * 430.f; }
+		// -VesnaIzquierda: de perfil por el lado de la muleta
+		if (FParse::Param(FCommandLine::Get(), TEXT("VesnaIzquierda")))
+		{
+			Look = C->GetActorLocation() + Ahead * 45.f + FVector(0, 0, F >= 650 ? -20.f : 0.f);
+			Eye = Look + (-Right * 0.9f + Ahead * 0.35f + FVector(0, 0, 0.3f)).GetSafeNormal() * 520.f;
+		}
+		// -VesnaFrente: desde detras del blanco, algo a la derecha, mirandola a ella
+		if (FParse::Param(FCommandLine::Get(), TEXT("VesnaFrente")))
+		{
+			Look = C->GetActorLocation() + Ahead * 45.f + FVector(0, 0, F >= 650 ? 5.f : 38.f);
+			Eye = Look + (Ahead * 0.9f + Right * 0.42f + FVector(0, 0, 0.3f)).GetSafeNormal() * 430.f;
+		}
+		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
+		PC->SetViewTarget(Cam);
+		if (D->GetHealth()->GetHealth() != Health)
+		{
+			Health = D->GetHealth()->GetHealth();
+			UE_LOG(LogTemp, Warning, TEXT("GOLPE %d vida %.0f"), F, Health);
+		}
+		const FVesnaAttackState& S = Stance->GetCombat().GetState();
+		if (F == 150) UE_LOG(LogTemp, Warning, TEXT("ARRIMADA %.1f"), FVector::Dist2D(C->GetActorLocation(), At));
+		if (F >= 60) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
+		if (F > 810) FPlatformMisc::RequestExit(false);
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaRecarga")))
 	{
 		// Pide andar (como el jugador) y saltar a mitad de la recarga; despues de ella, anda
@@ -361,4 +460,5 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
     assert '	PlantCrutch();\n' in s, 'no encuentro donde enganchar la captura'
     # antes de colocar la muleta: si la captura mueve al personaje, la muleta le sigue
     s=s.replace('	PlantCrutch();\n','	VesnaCapture(GetOwner(), this);\n	PlantCrutch();\n',1)
+    s=s.replace('	TraceBlade();\n','	TraceBlade();\n	VesnaInside(GetOwner(), this);\n',1)
 open(c,'w').write(s)
