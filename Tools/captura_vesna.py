@@ -24,6 +24,7 @@ else:
 #include "Combat/CSTrainingDummy.h"
 #include "Combat/CSStrikingPost.h"
 #include "Hurgador/CSHurgador.h"
+#include "Vesna/VesnaDragComponent.h"
 #include "Vesna/VesnaFallComponent.h"
 #include "Engine/OverlapResult.h"
 #include "Components/StaticMeshComponent.h"
@@ -66,6 +67,12 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 		static ACSHurgador* H = nullptr;
 		const bool bHear = FParse::Param(FCommandLine::Get(), TEXT("VesnaOido"));
 		const FVector Den(-700.f, 200.f, 0.f);
+		// -VesnaAgarre: quieta y descalza hasta que la engancha; con -VesnaEspada o -VesnaBallesta va armada; con -VesnaRendida no golpea
+		const bool bGrab = FParse::Param(FCommandLine::Get(), TEXT("VesnaAgarre"));
+		const bool bSword = FParse::Param(FCommandLine::Get(), TEXT("VesnaEspada"));
+		const bool bBow = FParse::Param(FCommandLine::Get(), TEXT("VesnaBallesta"));
+		// Con la barra de vida a la vista; -VesnaHerida: llega ya malherida
+		const bool bShowBar = bGrab;
 		if (F == 55)
 		{
 			H = C->GetWorld()->SpawnActor<ACSHurgador>(Den, FRotator::ZeroRotator);
@@ -74,7 +81,91 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 		}
 		if (F < 56) return;
 		AConfinesSalvajesCharacter* V = Cast<AConfinesSalvajesCharacter>(C);
-		if (!bHear)
+		if (bGrab)
+		{
+			static int32 SeizedAt = 0;
+			UVesnaDragComponent* Drag = C->FindComponentByClass<UVesnaDragComponent>();
+			if (F == 56) C->SetActorLocationAndRotation(Den + FVector(200.f, 25.f, Start.Z), FRotator(0.f, 187.f, 0.f));
+			if (F == 56) PC->SetControlRotation(FRotator(0.f, 180.f, 0.f));
+			if (F == 60 && (bSword || bBow)) Stance->DrawWeapon(bSword ? EVesnaWeapon::Sword : EVesnaWeapon::Crossbow);
+			UCSHealthComponent* Life = C->FindComponentByClass<UCSHealthComponent>();
+			if (F == 100 && FParse::Param(FCommandLine::Get(), TEXT("VesnaHerida"))) Life->Wound(80.f);
+			static float Was = 100.f;
+			if (Life->GetHealth() != Was) { Was = Life->GetHealth(); UE_LOG(LogTemp, Warning, TEXT("HURGADOR %d vida %.0f"), F, Was); }
+			if (F == 110) C->Tags.Add(ACSHurgador::BareSkinTag);
+			if (SeizedAt == 0 && Drag && Drag->IsSeized())
+			{
+				SeizedAt = F;
+				C->Tags.Remove(ACSHurgador::BareSkinTag);
+				UE_LOG(LogTemp, Warning, TEXT("HURGADOR %d agarrada"), F);
+			}
+			if (SeizedAt > 0 && !FParse::Param(FCommandLine::Get(), TEXT("VesnaRendida")))
+			{
+				const int32 Since = F - SeizedAt;
+				if (Since == 36 || Since == 58 || Since == 80) { Stance->PressAttack(); Stance->ReleaseAttack(); }
+			}
+			static bool bWas = false;
+			if (bWas && Drag && !Drag->IsSeized()) UE_LOG(LogTemp, Warning, TEXT("HURGADOR %d libre en %s"), F, *(C->GetActorLocation() - Den).ToCompactString());
+			bWas = Drag && Drag->IsSeized();
+			if (bWas)
+			{
+				USkeletalMeshComponent* B = C->GetMesh();
+				const FVector Hip = B->GetSocketLocation(TEXT("thigh_l")), Knee = B->GetSocketLocation(TEXT("calf_l")), Ank = B->GetSocketLocation(TEXT("foot_l"));
+				const auto ToLeg = [&](const FVector& P) { return FMath::Min(FMath::PointDistToSegment(P, Hip, Knee), FMath::PointDistToSegment(P, Knee, Ank)); };
+				const FTransform W = B->GetComponentTransform();
+				const FVesnaTargets& T = Cast<UVesnaAnimInstance>(B->GetAnimInstance())->GetTargets();
+				const FVector Low = W.TransformPosition(T.CrutchTip);
+				const FVector High = W.TransformPosition(bSword || bBow ? T.HeldTop : T.ClimbRight.Grip);
+				float Crutch = 1000.f;
+				FVector E2, W2;
+				H->GetMind().GetPose().Arm[H->GetMind().GetStrikingArm()].Solve(E2, W2);
+				float Stick = 1000.f;
+				for (int32 I = 0; I <= 40; ++I)
+				{
+					const FVector P = FMath::Lerp(Low, High, I / 40.f);
+					Crutch = FMath::Min(Crutch, ToLeg(P));
+					Stick = FMath::Min(Stick, float(FMath::PointDistToSegment(P, H->GetActorTransform().TransformPosition(W2), H->GetActorTransform().TransformPosition(E2))));
+				}
+				UE_LOG(LogTemp, Warning, TEXT("MULETA %d swing %.2f brazo %.1f punta-z %.1f"), F, Drag->GetState().Swing, Stick, Low.Z);
+				float Blade = 1000.f, Hit = 1000.f, Floor = 1000.f;
+				TArray<UStaticMeshComponent*> Props; C->GetComponents(Props);
+				for (UStaticMeshComponent* Prop : Props)
+				{
+					if (!bSword || !Prop->GetStaticMesh() || !(Prop->GetStaticMesh()->GetName().Contains(TEXT("Espada")) || Prop->GetStaticMesh()->GetName().Contains(TEXT("Sword")))) continue;
+					TArray<FVector> Points; VesnaSword::BladePoints(Prop->GetComponentTransform(), Points);
+					for (int32 I = 1; I < Points.Num(); ++I) for (int32 K = 0; K <= 5; ++K)
+					{
+						const FVector P = FMath::Lerp(Points[I - 1], Points[I], K / 5.f);
+						Blade = FMath::Min(Blade, ToLeg(P));
+						Floor = FMath::Min(Floor, float(P.Z));
+						FVector Elbow, Wrist;
+						H->GetMind().GetPose().Arm[H->GetMind().GetStrikingArm()].Solve(Elbow, Wrist);
+						Hit = FMath::Min(Hit, float(FMath::PointDistToSegment(P, H->GetActorTransform().TransformPosition(Wrist), H->GetActorTransform().TransformPosition(Elbow))));
+					}
+				}
+				for (UStaticMeshComponent* Prop : Props)
+				{
+					if (!Prop->GetStaticMesh() || !Prop->GetStaticMesh()->GetName().EndsWith(TEXT("Ballesta"))) continue;
+					const FBox Box = Prop->GetStaticMesh()->GetBoundingBox();
+					const FTransform X = Prop->GetComponentTransform();
+					float Near = 1000.f, Under = 1000.f;
+					for (int32 I = 0; I <= 20; ++I) for (const auto& Seg : { TPair<FVector, FVector>(Hip, Knee), TPair<FVector, FVector>(Knee, Ank) })
+					{
+						const FVector P = FMath::Lerp(Seg.Key, Seg.Value, I / 20.f);
+						Near = FMath::Min(Near, float(FVector::Dist(P, X.TransformPosition(Box.GetClosestPointTo(X.InverseTransformPosition(P))))));
+					}
+					for (int32 I = 0; I < 8; ++I) Under = FMath::Min(Under, float(X.TransformPosition(FVector(I & 1 ? Box.Max.X : Box.Min.X, I & 2 ? Box.Max.Y : Box.Min.Y, I & 4 ? Box.Max.Z : Box.Min.Z)).Z));
+					UE_LOG(LogTemp, Warning, TEXT("BALLESTA %d swing %.2f pierna %.1f suelo %.1f caja %s"), F, Drag->GetState().Swing, Near, Under, *Box.GetSize().ToCompactString());
+				}
+				UE_LOG(LogTemp, Warning, TEXT("MEDIDA %d swing %.2f hoja-pierna %.1f hoja-brazo %.1f hoja-z %.1f muleta-pierna %.1f"), F, Drag->GetState().Swing, Blade, Hit, Floor, Crutch);
+			}
+			if (bWas && F % 10 == 0)
+			{
+				const FVector Foot = C->GetMesh()->GetSocketLocation(TEXT("foot_l"));
+				UE_LOG(LogTemp, Warning, TEXT("HURGADOR %d pie %s garfio %s golpes %d"), F, *(Foot - Den).ToCompactString(), *(H->GetHookLocation() - Den).ToCompactString(), H->GetMind().GetHits());
+			}
+		}
+		else if (!bHear)
 		{
 			if (F == 90) C->Tags.Add(ACSHurgador::BareSkinTag);
 			if (F >= 330 && F < 370) C->AddMovementInput(FVector(0.f, 1.f, 0.f), 1.f);
@@ -121,7 +212,12 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 			Fill->SetAttenuationRadius(1800.f);
 			Fill->SetCastShadows(false);
 		}
-		const FVector Eye = Look + From.GetSafeNormal() * Distance;
+		if (bGrab)
+		{
+			Look = Den + FVector(bClose ? 140.f : 150.f, 10.f, 35.f);
+			From = bSide ? FVector(0.02f, -1.f, 0.14f) : bTop ? FVector(0.12f, -0.05f, 1.f) : bClose ? FVector(0.75f, -0.6f, 0.4f) : FVector(0.45f, -0.82f, 0.5f);
+		}
+		const FVector Eye = Look + From.GetSafeNormal() * (bGrab ? (bClose ? 520.f : bTop ? 900.f : 950.f) : Distance);
 		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
 		PC->SetViewTarget(Cam);
 		static EHurgadorState Last = EHurgadorState::Hidden;
@@ -130,8 +226,8 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 			Last = H->GetMind().GetState();
 			UE_LOG(LogTemp, Warning, TEXT("HURGADOR %d estado %d"), F, int32(Last));
 		}
-		if (F >= 70) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
-		if (F > (bHear ? 720 : bClose || bSide || bTop ? 440 : 765)) FPlatformMisc::RequestExit(false);
+		if (F >= 70) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), bShowBar, false);
+		if (F > (bGrab ? 540 : bHear ? 720 : bClose || bSide || bTop ? 440 : 765)) FPlatformMisc::RequestExit(false);
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaAtaque")))

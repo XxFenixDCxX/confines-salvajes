@@ -18,6 +18,9 @@
 #include "Vesna/VesnaClimbComponent.h"
 #include "Vesna/VesnaBolt.h"
 #include "Vesna/VesnaCombat.h"
+#include "Vesna/VesnaDrag.h"
+#include "Vesna/VesnaDragComponent.h"
+#include "Hurgador/CSHurgador.h"
 #include "Vesna/VesnaGait.h"
 #include "Vesna/VesnaStanceComponent.h"
 #include "Vesna/VesnaSword.h"
@@ -929,6 +932,160 @@ bool FVesnaFallTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("Junto a una pared cae hacia otro lado (%.0f)"), Fall->GetTurn()), Fall->GetTurn() != 0.f);
 	Pass(UVesnaFallComponent::RespawnAt);
 	TestTrue(TEXT("Y reaparece otra vez"), !Fall->IsDown() && !Health->IsDead());
+
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVesnaDragTest, "ConfinesSalvajes.Vesna.Arrastre",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FVesnaDragTest::RunTest(const FString& Parameters)
+{
+	using VesnaDrag::ETool;
+	constexpr float Step = 1.f / 30.f;
+
+	for (const ETool Tool : { ETool::Crutch, ETool::Sword, ETool::Crossbow })
+	{
+		FVesnaGaitState Gait;
+		Gait.Draw = Tool == ETool::Crutch ? 0.f : 1.f;
+		const FVesnaTargets Base = VesnaGait::Evaluate(Gait);
+		const FString Case = Tool == ETool::Crutch ? TEXT("Con la muleta") : Tool == ETool::Sword ? TEXT("Con la espada") : TEXT("Con la ballesta");
+		const bool bShot = Tool == ETool::Crossbow;
+		const float BlowTime = bShot ? VesnaDrag::ShotTime : VesnaDrag::SwingTime;
+
+		// Cae, forcejea, da un golpe, la sueltan y se levanta
+		VesnaDrag::FState State;
+		State.Tool = Tool;
+		FVesnaTargets Previous = VesnaDrag::Pose(Base, State);
+		float Jump = 0.f, Whip = 0.f, Lowest = BIG_NUMBER, Slid = 0.f, Short = BIG_NUMBER, Long = 0.f, Missed = BIG_NUMBER;
+		for (float Time = Step; Time < 3.f + VesnaDrag::RiseTime; Time += Step)
+		{
+			State.Time = Time;
+			State.Swing = Time >= 1.5f && Time < 1.5f + BlowTime ? Time - 1.5f : -1.f;
+			State.Rise = Time >= 3.f ? Time - 3.f : -1.f;
+			const FVesnaTargets Now = VesnaDrag::Pose(Base, State);
+			if (Now.PelvisPlaced > 0.5f && Previous.PelvisPlaced > 0.5f)
+			{
+				Jump = FMath::Max(Jump, static_cast<float>(FVector::Dist(Now.PelvisGoal, Previous.PelvisGoal)));
+			}
+			if (Now.ClimbRight.Weight > 0.9f && Previous.ClimbRight.Weight > 0.9f)
+			{
+				const float Moved = static_cast<float>(FVector::Dist(Now.ClimbRight.Grip, Previous.ClimbRight.Grip));
+				// El golpe es un latigazo; lo demás, despacio
+				(State.Swing >= 0.f ? Whip : Jump) = FMath::Max(State.Swing >= 0.f ? Whip : Jump, Moved);
+			}
+			Previous = Now;
+
+			if (State.Rise < 0.f && Time > VesnaDrag::FallTime)
+			{
+				// El tobillo no se mueve de donde lo tienen cogido y nada baja del suelo
+				Slid = FMath::Max(Slid, static_cast<float>(FVector::Dist(Now.Ankle, FVector(9.f, 0.f, VesnaDrag::HookedAnkle))));
+				Lowest = FMath::Min3(Lowest, static_cast<float>(Now.PelvisGoal.Z) - 17.f, static_cast<float>(Now.ClimbRight.Grip.Z) - 5.f);
+				Lowest = FMath::Min(Lowest, static_cast<float>(Now.CrutchTip.Z));
+				TestTrue(Case + TEXT(": la mano derecha no suelta lo que lleva"), Now.ClimbRight.Weight > 0.99f);
+			}
+			if (Tool == ETool::Crutch && Time > VesnaDrag::FallTime && Now.ClimbRight.Weight > 0.99f)
+			{
+				const float Reach = static_cast<float>(FVector::Dist(Now.ClimbRight.Grip, Now.CrutchTip));
+				Short = FMath::Min(Short, Reach);
+				Long = FMath::Max(Long, Reach);
+			}
+		}
+		TestTrue(FString::Printf(TEXT("%s: sin saltos (%.0f cm; golpeando %.0f)"), *Case, Jump, Whip), Jump < 14.f && Whip < 50.f);
+		TestTrue(FString::Printf(TEXT("%s: el pie no resbala del garfio (%.1f cm)"), *Case, Slid), Slid < 0.1f);
+		TestTrue(FString::Printf(TEXT("%s: nada atraviesa el suelo (%.1f cm)"), *Case, Lowest), Lowest > -0.1f);
+		if (Tool == ETool::Crutch)
+		{
+			TestTrue(FString::Printf(TEXT("La muleta sigue en la mano a su medida (%.0f a %.0f cm)"), Short, Long), Short > 83.f && Long < 100.f);
+		}
+		TestTrue(Case + TEXT(": acaba en pie, como estaba"), Previous.PelvisPlaced < 0.01f && Previous.ClimbRight.Weight < 0.01f
+			&& Previous.Ankle.Equals(Base.Ankle, 0.5f) && Previous.CrutchTip.Equals(Base.CrutchTip, 1.f));
+
+		// El golpe llega adonde está el brazo
+		State = VesnaDrag::FState();
+		State.Tool = Tool;
+		State.Time = 2.f;
+		State.Swing = bShot ? VesnaDrag::ShotHit : VesnaDrag::SwingHit;
+		for (const FVector& Mark : { FVector(9.f, 42.f, 42.f), FVector(22.f, 38.f, 34.f), FVector(0.f, 48.f, 52.f) })
+		{
+			State.Mark = Mark;
+			const FVesnaTargets Hit = VesnaDrag::Pose(Base, State);
+			const FVesnaClimbHand& Hand = Hit.ClimbRight;
+			if (bShot)
+			{
+				const float Off = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Hand.Fingers, (Mark - Hand.Grip).GetSafeNormal())));
+				TestTrue(FString::Printf(TEXT("%s: apunta al brazo (%.1f grados)"), *Case, Off), Off < 3.f);
+				continue;
+			}
+			const FVector End = Tool == ETool::Crutch ? Hit.CrutchTip : Hand.Grip + Hand.Thumb * 70.f;
+			Missed = FMath::PointDistToSegment(Mark, Hand.Grip, End);
+			TestTrue(FString::Printf(TEXT("%s: da en el brazo (a %.1f cm)"), *Case, Missed), Missed < 3.f);
+		}
+
+		// Una herida la sacude; sin vida deja de forcejear
+		State = VesnaDrag::FState();
+		State.Tool = Tool;
+		State.Time = 2.f;
+		const FVesnaTargets Calm = VesnaDrag::Pose(Base, State);
+		State.Pain = 0.1f;
+		const FVesnaTargets Sore = VesnaDrag::Pose(Base, State);
+		TestTrue(Case + TEXT(": la herida se le nota"), Sore.SpinePitch > Calm.SpinePitch + 10.f && Sore.Ankle.Equals(Calm.Ankle, 0.1f));
+		State.Pain = -1.f;
+		State.Limp = 2.f;
+		const FVesnaTargets Slack = VesnaDrag::Pose(Base, State);
+		State.Time = 2.4f;
+		const FVesnaTargets Later = VesnaDrag::Pose(Base, State);
+		TestTrue(Case + TEXT(": sin vida, quieta y sin soltar"), FMath::IsNearlyEqual(Slack.SpineRoll, Later.SpineRoll, 0.01f)
+			&& FMath::IsNearlyEqual(Slack.StumpFlex, Later.StumpFlex, 0.01f) && Later.ClimbRight.Weight > 0.99f);
+		TestTrue(Case + TEXT(": desfallecida, la mano llega al suelo sin atravesarlo"), Later.ClimbRight.Grip.Z < 18.f && Later.ClimbRight.Grip.Z > 5.f
+			&& Later.CrutchTip.Z > -0.1f && Later.HeadPitch > Calm.HeadPitch + 20.f);
+	}
+
+	// Enganchada pierde vida, y si se queda sin ella no cae ahí mismo: se la lleva y reaparece
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	World->SetGameInstance(NewObject<UGameInstance>(GEngine));
+	World->SetGameMode(FURL());
+	ACharacter* Character = World->SpawnActor<ACharacter>(FVector(200.f, 0.f, 98.f), FRotator::ZeroRotator);
+	const auto Add = [Character](auto* Component)
+	{
+		Component->RegisterComponent();
+		return Component;
+	};
+	UVesnaStanceComponent* Stance = Add(NewObject<UVesnaStanceComponent>(Character));
+	UCSHealthComponent* Health = NewObject<UCSHealthComponent>(Character);
+	Health->GraceTime = 0.8f;
+	Add(Health);
+	UVesnaFallComponent* Fall = Add(NewObject<UVesnaFallComponent>(Character));
+	UVesnaDragComponent* Drag = Add(NewObject<UVesnaDragComponent>(Character));
+	Stance->WatchHealth(Health);
+	Fall->WatchHealth(Health);
+	Fall->SetCheckpoint(FVector(600.f, 0.f, 98.f), 0.f);
+	Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	ACSHurgador* Hurgador = World->SpawnActor<ACSHurgador>(FVector::ZeroVector, FRotator::ZeroRotator);
+
+	const auto Hit = [Character](float Damage)
+	{
+		UGameplayStatics::ApplyPointDamage(Character, Damage, FVector::ForwardVector, FHitResult(), nullptr, nullptr, nullptr);
+	};
+	Hit(10.f);
+	Drag->Seize(*Hurgador);
+	TestTrue(FString::Printf(TEXT("El garfio hiere aunque venga de otro golpe (%.0f)"), Health->GetHealth()),
+		Drag->IsSeized() && FMath::IsNearlyEqual(Health->GetHealth(), 90.f - Hurgador->BiteDamage));
+	const float Bitten = Health->GetHealth();
+	Hit(30.f);
+	TestEqual(TEXT("Enganchada, lo demás no le hace nada"), Health->GetHealth(), Bitten);
+	Health->Wound(500.f);
+	TestTrue(TEXT("Sin vida sigue enganchada, sin caer ahí mismo"), Health->IsDead() && Drag->IsSeized() && !Fall->IsDown());
+	for (float Time = 0.f; Time < 4.f; Time += Step)
+	{
+		static_cast<UActorComponent*>(Drag)->TickComponent(Step, LEVELTICK_All, nullptr);
+	}
+	TestTrue(TEXT("Y reaparece en el punto de control con la vida entera"), !Drag->IsSeized() && !Health->IsDead()
+		&& Health->GetHealth() == 100.f && Character->GetActorLocation().Equals(Fall->GetCheckpoint(), 1.f));
 
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);

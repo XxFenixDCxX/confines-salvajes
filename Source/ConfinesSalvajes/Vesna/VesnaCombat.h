@@ -27,6 +27,8 @@ struct CONFINESSALVAJES_API FVesnaCombat
 	 *  Durante Seconds no hace nada más; si la recarga no había puesto el virote, después la repite
 	 */
 	void Stun(float Seconds);
+	/** El virote ha salido fuera de un disparo normal: la ballesta queda por recargar */
+	void Spend() { State.bLoaded = State.bCocked = false; bOwesReload = true; }
 
 	/** Coloca el golpe en un instante concreto: para buscar dónde choca la hoja */
 	void Scrub(float Time) { State.Time = Time; }

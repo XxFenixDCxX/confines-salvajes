@@ -65,6 +65,14 @@ AVesnaBolt* AVesnaBolt::Drop(AActor& From, UStaticMesh* Mesh, const FTransform& 
 	return Bolt;
 }
 
+void AVesnaBolt::Plant(USceneComponent& On, const FVector& Point, const FVector& Direction)
+{
+	SetActorLocationAndRotation(Point - Direction * Length, Facing(Direction));
+	Velocity = FVector::ZeroVector;
+	UCSNoiseSubsystem::Make(this, Point, ImpactNoise);
+	AttachToComponent(&On, FAttachmentTransformRules::KeepWorldTransform);
+}
+
 void AVesnaBolt::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);

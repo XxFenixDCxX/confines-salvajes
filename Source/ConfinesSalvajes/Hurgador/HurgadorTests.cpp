@@ -200,7 +200,7 @@ bool FHurgadorMindTest::RunTest(const FString& Parameters)
 		float Time = 0.f;
 		FWorst Worst;
 		FHurgadorPose Last = Mind.GetPose();
-		bool bSeen[8] = {};
+		bool bSeen[16] = {};
 		bool bWasDown[2] = {};
 		for (int32 Step = 0; Step < 60 * 22; ++Step, Time += Frame)
 		{
@@ -371,6 +371,99 @@ bool FHurgadorStrikeTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("A quien se mueve haciendo ruido se le adelanta (%.0f cm)"), Closest), Closest < 25.f);
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHurgadorDragTest, "ConfinesSalvajes.Hurgador.Arrastrar",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FHurgadorDragTest::RunTest(const FString& Parameters)
+{
+	constexpr float Frame = 1.f / 60.f;
+	for (const FVector2D& Where : { FVector2D(200, 0), FVector2D(140, 0), FVector2D(232, 20), FVector2D(160, 40), FVector2D(220, -45),
+		FVector2D(135, -20), FVector2D(185, 54), FVector2D(170, -54) })
+	{
+		// Una vez sin golpearle y otra golpeando
+		for (const bool bFight : { false, true })
+		{
+			FHurgadorMind Mind;
+			const FVector Target = FRotator(0.f, Where.Y, 0.f).Vector() * Where.X;
+			const FString Case = FString::Printf(TEXT("A %.0f cm y %.0f grados%s"), Where.X, Where.Y, bFight ? TEXT(", a golpes") : TEXT(""));
+			FWorst Worst;
+			FHurgadorPose Last = Mind.GetPose();
+			bool bSeized = false, bSwallowed = false, bReleased = false;
+			float Held = 0.f, NextHit = 1.2f, Nearest = BIG_NUMBER;
+			int32 Pulls = 0;
+			for (float Time = 0.f; Time < 30.f; Time += Frame)
+			{
+				Mind.Tick(Frame, !bSeized || Mind.GetState() != EHurgadorState::Hidden, Target);
+				if (Mind.HasStruck() && !bSeized)
+				{
+					Mind.Seize();
+					bSeized = true;
+				}
+				bSwallowed |= Mind.HasSwallowed();
+				Pulls += Mind.HasTugged() ? 1 : 0;
+				const FHurgadorPose& Pose = Mind.GetPose();
+				const FString When = FString::Printf(TEXT("t %.2f estado %d"), Time, int32(Mind.GetState()));
+				if (Mind.GetState() == EHurgadorState::Dragging)
+				{
+					Held += Frame;
+					if (Mind.GetStateTime() <= FHurgadorMind::DragTime)
+					{
+						Nearest = FMath::Min(Nearest, static_cast<float>(Mind.GetHook().Size2D()));
+						// Hasta que empieza a tragar no puede meterse en nada
+						Worst.Look(Pose, When);
+					}
+					if (bFight && Held >= NextHit)
+					{
+						Mind.Hit();
+						NextHit += 0.7f;
+					}
+				}
+				else
+				{
+					Worst.Look(Pose, When);
+				}
+				bReleased |= Mind.GetState() == EHurgadorState::Releasing;
+				// Al tragar desaparece de golpe: lo tapa el fundido
+				if (!Mind.HasSwallowed())
+				{
+					Worst.Moved(Last, Pose, When);
+				}
+				Last = Pose;
+				if (bSeized && Mind.GetState() == EHurgadorState::Hidden)
+				{
+					break;
+				}
+			}
+			TestTrue(Case + TEXT(": agarra"), bSeized);
+			if (bFight)
+			{
+				TestTrue(FString::Printf(TEXT("%s: soltando pronto se lleva pocos tirones (%d)"), *Case, Pulls), Pulls >= 1 && Pulls <= 2);
+			}
+			else
+			{
+				TestEqual(Case + TEXT(": hasta la boca, todos los tirones"), Pulls, FHurgadorMind::Tugs);
+			}
+			if (bFight)
+			{
+				TestTrue(FString::Printf(TEXT("%s: a los tres golpes suelta (%.1f s)"), *Case, Held), bReleased && !bSwallowed && Held < 3.f);
+			}
+			else
+			{
+				TestTrue(FString::Printf(TEXT("%s: sin golpes se la traga a los %.1f s"), *Case, Held), bSwallowed && !bReleased
+					&& Held > FHurgadorMind::DragTime);
+				TestTrue(FString::Printf(TEXT("%s: la mete hasta la boca (%.0f cm)"), *Case, Nearest),
+					Nearest < FMath::Min(FHurgadorMind::MouthReach, static_cast<float>(Where.X) - 30.f) + 8.f);
+			}
+			TestTrue(Case + TEXT(": acaba escondido"), Mind.GetState() == EHurgadorState::Hidden);
+			// Sordo un rato
+			Mind.Tick(1.f, true, Target);
+			TestTrue(Case + TEXT(": recién escondido no atiende"), Mind.GetState() == EHurgadorState::Hidden);
+			Worst.Report(*this, Case, 32.f);
+		}
+	}
 	return true;
 }
 

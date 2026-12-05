@@ -10,6 +10,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Vesna/VesnaClimbComponent.h"
+#include "Vesna/VesnaDragComponent.h"
 #include "Vesna/VesnaFall.h"
 #include "Vesna/VesnaFallComponent.h"
 #include "Vesna/VesnaStanceComponent.h"
@@ -726,6 +727,22 @@ void UVesnaAnimInstance::UpdateTargets(float DeltaSeconds)
 			Arm->ElbowHeight += FootGround;
 			Arm->WristHeight += FootGround;
 		}
+		return;
+	}
+
+	const UVesnaDragComponent* Drag = Character->FindComponentByClass<UVesnaDragComponent>();
+	if (Drag && Drag->IsSeized())
+	{
+		// Arrastrada: parte de estar parada con lo que llevara, y a eso vuelve
+		State.Move = State.Run = State.Air = State.Crouch = State.Kneel = State.Phase = 0.f;
+		State.Hurt.Time = -1.f;
+		State.Draw = Drag->GetState().Tool == VesnaDrag::ETool::Crutch ? 0.f : 1.f;
+		State.Attack = Stance->GetCombat().GetState();
+		State.Attack.Attack = EVesnaAttack::None;
+		State.Attack.Aim = 0.f;
+		State.Time += DeltaSeconds;
+		FootGround = CrutchGround = 0.f;
+		Targets = VesnaDrag::Pose(VesnaGait::Evaluate(State), Drag->GetState());
 		return;
 	}
 

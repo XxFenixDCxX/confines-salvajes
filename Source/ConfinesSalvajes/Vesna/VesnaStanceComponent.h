@@ -81,6 +81,13 @@ public:
 
 	const FVesnaHurt& GetHurt() const { return Hurt; }
 
+	/** La enganchan del tobillo: ya solo atiende a atacar. bCrutchOnly: sin arma en la mano */
+	void Seized(bool bCrutchOnly);
+	/** Vuelve a estar en pie y a atender */
+	void Freed();
+	/** Suelta a bocajarro el virote que tenía puesto */
+	void SpendBolt(USceneComponent& On, const FVector& At);
+
 	/** Se queda sin vida: ya no atiende a nada */
 	void Collapse();
 

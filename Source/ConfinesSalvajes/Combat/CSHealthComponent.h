@@ -56,6 +56,9 @@ public:
 	/** Mientras esté inmune, los golpes no le hacen nada */
 	void SetImmune(bool bNewImmune) { bImmune = bNewImmune; }
 
+	/** Una herida de quien ya la tiene cogida: no la paran la inmunidad ni la gracia del golpe anterior */
+	void Wound(float Damage);
+
 	FOnCSDamaged OnDamaged;
 	FOnCSDied OnDied;
 
@@ -72,6 +75,8 @@ private:
 
 	UFUNCTION()
 	void HandleAnyDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, AController* InstigatedBy, AActor* DamageCauser);
+
+	void Hurt(float Damage, const FVector& Direction);
 
 	FCSHealth Health;
 	bool bImmune = false;

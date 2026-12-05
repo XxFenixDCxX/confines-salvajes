@@ -21,6 +21,7 @@
 #include "Combat/CSNoise.h"
 #include "Vesna/VesnaAnimInstance.h"
 #include "Vesna/VesnaBolt.h"
+#include "Vesna/VesnaDragComponent.h"
 #include "Vesna/VesnaSword.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -394,6 +395,11 @@ void UVesnaStanceComponent::UpdatePosture(float DeltaTime)
 
 void UVesnaStanceComponent::PressAttack()
 {
+	if (UVesnaDragComponent* Drag = GetOwner() ? GetOwner()->FindComponentByClass<UVesnaDragComponent>() : nullptr; Drag && Drag->IsSeized())
+	{
+		Drag->Strike();
+		return;
+	}
 	if (Stance == EVesnaStance::Combat && !bLocked && !IsHurt())
 	{
 		Combat.PressAttack();
@@ -445,6 +451,51 @@ void UVesnaStanceComponent::WatchHealth(UCSHealthComponent* Health)
 		Watched = Health;
 		Health->OnDamaged.AddUObject(this, &UVesnaStanceComponent::HandleDamaged);
 	}
+}
+
+void UVesnaStanceComponent::Seized(bool bCrutchOnly)
+{
+	SetLocked(true);
+	SetWantsToAim(false);
+	bWantsToRun = false;
+	Hurt.Time = -1.f;
+	Combat.Stun(1000.f);
+	SetPosture(EVesnaPosture::Standing);
+	if (bCrutchOnly)
+	{
+		// Si estaba a medio sacar un arma, se queda con la muleta
+		SetStance(EVesnaStance::Movement);
+	}
+	ApplyFacing();
+}
+
+void UVesnaStanceComponent::Freed()
+{
+	Combat.Stun(0.f);
+	SetLocked(false);
+	ApplyFacing();
+	ApplySpeed();
+}
+
+void UVesnaStanceComponent::SpendBolt(USceneComponent& On, const FVector& At)
+{
+	AActor* Shooter = GetOwner();
+	if (Shooter && CrossbowProp)
+	{
+		const FVector From = CrossbowProp->GetComponentTransform().TransformPosition(VesnaGait::BoltOnBow);
+		if (AVesnaBolt* Bolt = AVesnaBolt::Shoot(*Shooter, BoltMesh.LoadSynchronous(), From, FVector::ZeroVector, 0.f))
+		{
+			// A quemarropa no hay vuelo que ver: ya está clavado
+			Bolt->ImpactNoise = HitNoise;
+			Bolt->Plant(On, At, (At - From).GetSafeNormal());
+		}
+		UCSNoiseSubsystem::Make(Shooter, From, ShotNoise);
+		if (BoltProp)
+		{
+			BoltProp->SetVisibility(false);
+		}
+	}
+	Combat.Spend();
 }
 
 void UVesnaStanceComponent::Collapse()
@@ -506,7 +557,8 @@ void UVesnaStanceComponent::Revive()
 void UVesnaStanceComponent::Flinch(const FVector& Direction)
 {
 	ACharacter* Character = Cast<ACharacter>(GetOwner());
-	if (!Character)
+	const UVesnaDragComponent* Drag = Character ? Character->FindComponentByClass<UVesnaDragComponent>() : nullptr;
+	if (!Character || (Drag && Drag->IsSeized()))
 	{
 		return;
 	}

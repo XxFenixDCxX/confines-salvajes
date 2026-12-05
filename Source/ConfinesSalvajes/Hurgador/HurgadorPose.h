@@ -84,6 +84,10 @@ enum class EHurgadorState : uint8
 	Striking,
 	/** Recoge el brazo del lanzamiento */
 	Recovering,
+	/** Tiene a alguien del tobillo y tira hacia dentro */
+	Dragging,
+	/** A golpes: suelta y encoge el brazo */
+	Releasing,
 	Retreating
 };
 
@@ -112,6 +116,34 @@ struct CONFINESSALVAJES_API FHurgadorMind
 	static constexpr float ReachArc = 55.f;
 	/** Altura a la que engancha el tobillo */
 	static constexpr float AnkleHeight = 13.f;
+
+	/** Lo que tarda en meterla (contando la caída) y, ya en la boca, en tragársela (s) */
+	static constexpr float DragFrom = 0.55f;
+	static constexpr float DragTime = 4.6f;
+	static constexpr float SwallowTime = 0.9f;
+	static constexpr float ReleaseTime = 0.7f;
+	/** Golpes que aguanta antes de soltar */
+	static constexpr int32 HitsToRelease = 3;
+	/** Escondido tras soltar a golpes, no atiende a nada (s) */
+	static constexpr float DeafTime = 6.f;
+	/** A qué distancia del centro llega a meter el tobillo antes de tragar (cm) */
+	static constexpr float MouthReach = 78.f;
+	/** Tirones con los que la va metiendo */
+	static constexpr int32 Tugs = 4;
+
+	/** El garfio ha llegado justo ahora y había un tobillo dentro: tira de él */
+	void Seize();
+	/** Un golpe en el brazo que sujeta */
+	void Hit(int32 Count = 1);
+	int32 GetHits() const { return Hits; }
+	/** Se la ha tragado en el último Tick */
+	bool HasSwallowed() const { return bSwallowed; }
+	/** Ha dado un tirón en el último Tick */
+	bool HasTugged() const { return bTugged; }
+	/** Cuánto lleva cerrada la pinza, de 0 a 1 */
+	float GetGrip() const;
+	/** El centro del garfio que sujeta (o que acaba de lanzar) */
+	FVector GetHook() const { return HookCentre(Pose.Arm[Striker]); }
 
 	static bool CanReach(const FVector& Target);
 	/** El brazo estirado con el hueco del garfio rodeando Target */
@@ -156,6 +188,9 @@ private:
 	/** La postura con el brazo en alto, apuntando */
 	FHurgadorPose WoundPose() const;
 	FHurgadorPose StruckPose() const;
+	/** La postura tirando: Ring es el centro del garfio y Pull cuánto lleva recogido el brazo */
+	FHurgadorPose DraggingPose(const FVector& Ring, float Pull, float Elapsed) const;
+	void Drag();
 	/** Deja de tantear para lanzar el garfio */
 	void BeginStrike(const FVector& Target);
 	static FHurgadorArm Placed(int32 Index, const FSpot& Spot);
@@ -173,6 +208,14 @@ private:
 	FVector AimAt = FVector::ZeroVector;
 	int32 Striker = 0;
 	bool bStruck = false;
+	bool bSwallowed = false;
+	int32 Hits = 0;
+	int32 Pulled = 0;
+	bool bTugged = false;
+	float Flinch = 0.f;
+	float DeafFor = 0.f;
+	/** Dónde estaba el garfio al agarrar */
+	FVector SeizedAt = FVector::ZeroVector;
 	FSpot From[2];
 	FSpot To[2];
 	int32 Step[2] = { 0, 0 };

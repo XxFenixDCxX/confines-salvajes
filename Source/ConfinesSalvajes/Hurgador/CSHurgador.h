@@ -14,7 +14,7 @@ class UStaticMeshComponent;
  *  La madriguera y su Hurgador. El frente del actor (+X) es la punta de la lágrima, por donde entran los surcos.
  *  Está oculto hasta que nota piel desnuda cerca, y entonces la sigue, o hasta que oye un ruido fuerte, y entonces
  *  va a por el sitio donde ha sonado. Tiembla la tierra, asoma, tantea y lanza el garfio a lo que tenga a su alcance.
- *  De momento no agarra ni choca con nada.
+ *  Si el garfio cierra sobre el tobillo de Vesna, tira de ella (UVesnaDragComponent). De momento no choca con nada.
  */
 UCLASS()
 class CONFINESSALVAJES_API ACSHurgador : public AActor
@@ -46,7 +46,26 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Hurgador")
 	bool bSensesAnyone = false;
 
+	/** A cuánto del hueco del garfio tiene que estar el tobillo para quedar enganchado (cm) */
+	UPROPERTY(EditAnywhere, Category = "Hurgador", meta = (ClampMin = 0))
+	float CatchRadius = 30.f;
+
+	/** Vida que quita el garfio al engancharla, y cada tirón mientras la arrastra */
+	UPROPERTY(EditAnywhere, Category = "Hurgador", meta = (ClampMin = 0))
+	float BiteDamage = 15.f;
+
+	UPROPERTY(EditAnywhere, Category = "Hurgador", meta = (ClampMin = 0))
+	float TugDamage = 5.f;
+
 	const FHurgadorMind& GetMind() const { return Mind; }
+	/** El centro del garfio que sujeta, en el mundo */
+	FVector GetHookLocation() const { return GetActorTransform().TransformPosition(Mind.GetHook()); }
+	/** Un punto del antebrazo que sujeta, cerca de la muñeca, en el mundo */
+	FVector GetForearmLocation() const;
+	/** La pieza de ese antebrazo, donde se queda clavado el virote */
+	USceneComponent* GetForearmPiece() const;
+	/** Golpes en el brazo que sujeta */
+	void HitArm(int32 Count) { Mind.Hit(Count); }
 	/** Están todas las mallas */
 	bool HasModel() const;
 
@@ -55,6 +74,8 @@ private:
 	/** El peón más cercano al que nota */
 	const APawn* Sensed() const;
 	void ApplyPose();
+	/** El garfio acaba de llegar: mira si ha cerrado sobre algún tobillo */
+	void Catch();
 	void ShakeGround();
 
 	UPROPERTY(VisibleAnywhere)

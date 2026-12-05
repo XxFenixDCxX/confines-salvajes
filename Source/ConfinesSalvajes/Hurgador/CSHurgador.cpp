@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
+#include "Vesna/VesnaDragComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 const FName ACSHurgador::BareSkinTag(TEXT("PielDesnuda"));
@@ -176,9 +177,41 @@ void ACSHurgador::Tick(float DeltaSeconds)
 	const bool bNotices = Prey || HeardFor > 0.f;
 	Mind.Tick(DeltaSeconds, bNotices,
 		bNotices ? GetActorTransform().InverseTransformPosition(Prey ? Prey->GetActorLocation() : HeardSpot()) : FVector::ZeroVector);
+	if (Mind.HasStruck())
+	{
+		Catch();
+	}
 	ShakeClock += DeltaSeconds;
 	ApplyPose();
 	ShakeGround();
+}
+
+FVector ACSHurgador::GetForearmLocation() const
+{
+	FVector Elbow, Wrist;
+	Mind.GetPose().Arm[Mind.GetStrikingArm()].Solve(Elbow, Wrist);
+	return GetActorTransform().TransformPosition(FMath::Lerp(Wrist, Elbow, 0.28f));
+}
+
+USceneComponent* ACSHurgador::GetForearmPiece() const
+{
+	return ArmPieces[Mind.GetStrikingArm() * 4 + 1];
+}
+
+void ACSHurgador::Catch()
+{
+	const FVector Hook = GetHookLocation();
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		UVesnaDragComponent* Prey = It->FindComponentByClass<UVesnaDragComponent>();
+		if (Prey && Prey->CanBeSeized() && FVector::Dist2D(Prey->GetFootLocation(), Hook) <= CatchRadius
+			&& FMath::Abs(Prey->GetFootLocation().Z - Hook.Z) <= 30.f)
+		{
+			Mind.Seize();
+			Prey->Seize(*this);
+			return;
+		}
+	}
 }
 
 void ACSHurgador::ApplyPose()
@@ -204,8 +237,9 @@ void ACSHurgador::ApplyPose()
 		Set(ArmPieces[Index * 4 + 1], Elbow, Along(Wrist - Elbow, Arm.Pole));
 		const FQuat Hand = Along(Arm.Aim, Arm.Up);
 		Set(ArmPieces[Index * 4 + 2], Wrist, Hand);
-		// La pinza, abierta: aún no agarra
-		Set(ArmPieces[Index * 4 + 3], Wrist + Hand.RotateVector(HurgadorShape::PincerAt), Hand * FQuat(FVector::RightVector, FMath::DegreesToRadians(40.f)));
+		// La pinza se cierra sobre lo que sujeta
+		const float Gap = Index == Mind.GetStrikingArm() ? FMath::Lerp(40.f, 4.f, Mind.GetGrip()) : 40.f;
+		Set(ArmPieces[Index * 4 + 3], Wrist + Hand.RotateVector(HurgadorShape::PincerAt), Hand * FQuat(FVector::RightVector, FMath::DegreesToRadians(Gap)));
 	}
 
 	const FHurgadorHead& Head = Pose.Head;

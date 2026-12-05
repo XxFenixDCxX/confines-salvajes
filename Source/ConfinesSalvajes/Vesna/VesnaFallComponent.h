@@ -50,6 +50,10 @@ public:
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
+	/** Vuelve al punto de control, con todo y con la vida entera */
+	void Respawn();
+	void Fade(float From, float To, float Seconds, bool bHold) const;
+
 protected:
 
 	virtual void BeginPlay() override;
@@ -86,9 +90,6 @@ private:
 	void ReleaseCrutch();
 	void UpdateLoose(float DeltaTime);
 	void UpdateCrutch(float DeltaTime);
-	void Respawn();
-	void Fade(float From, float To, float Seconds, bool bHold) const;
-
 	bool bDown = false;
 	float Time = -1.f;
 	FVector2D Push = FVector2D(0.f, -1.f);

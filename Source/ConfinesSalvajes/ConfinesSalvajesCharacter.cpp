@@ -17,6 +17,7 @@
 #include "Vesna/VesnaClimbComponent.h"
 #include "Vesna/VesnaFallComponent.h"
 #include "Vesna/VesnaStanceComponent.h"
+#include "Vesna/VesnaDragComponent.h"
 
 AConfinesSalvajesCharacter::AConfinesSalvajesCharacter()
 {
@@ -58,6 +59,7 @@ AConfinesSalvajesCharacter::AConfinesSalvajesCharacter()
 	HealthComponent = CreateDefaultSubobject<UCSHealthComponent>(TEXT("HealthComponent"));
 	HealthComponent->GraceTime = 0.8f;
 	FallComponent = CreateDefaultSubobject<UVesnaFallComponent>(TEXT("FallComponent"));
+	DragComponent = CreateDefaultSubobject<UVesnaDragComponent>(TEXT("DragComponent"));
 	HealthBarComponent = CreateDefaultSubobject<UCSHealthBarComponent>(TEXT("HealthBarComponent"));
 
 	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character) 
@@ -124,14 +126,14 @@ void AConfinesSalvajesCharacter::PostInitializeComponents()
 
 bool AConfinesSalvajesCharacter::CanJumpInternal_Implementation() const
 {
-	return !FallComponent->IsDown() && !StanceComponent->IsHurt() && !ClimbComponent->IsBusy() && !StanceComponent->GetCombat().IsBusy() && StanceComponent->GetPosture() == EVesnaPosture::Standing
+	return !DragComponent->IsSeized() && !FallComponent->IsDown() && !StanceComponent->IsHurt() && !ClimbComponent->IsBusy() && !StanceComponent->GetCombat().IsBusy() && StanceComponent->GetPosture() == EVesnaPosture::Standing
 		&& Super::CanJumpInternal_Implementation();
 }
 
 void AConfinesSalvajesCharacter::DoMove(float Right, float Forward)
 {
 	// Mientras golpea o recarga no se mueve; apuntando solo avanza, hacia donde apunta
-	if (StanceComponent->GetCombat().IsBusy() || StanceComponent->IsHurt() || ClimbComponent->IsBusy() || FallComponent->IsDown())
+	if (StanceComponent->GetCombat().IsBusy() || StanceComponent->IsHurt() || ClimbComponent->IsBusy() || FallComponent->IsDown() || DragComponent->IsSeized())
 	{
 		return;
 	}
@@ -172,7 +174,7 @@ void AConfinesSalvajesCharacter::DoLook(float Yaw, float Pitch)
 void AConfinesSalvajesCharacter::DoJumpStart()
 {
 	// Ante un borde trepable, trepa; si no, salta
-	if (!FallComponent->IsDown() && !ClimbComponent->IsBusy() && !ClimbComponent->TryClimb())
+	if (!DragComponent->IsSeized() && !FallComponent->IsDown() && !ClimbComponent->IsBusy() && !ClimbComponent->TryClimb())
 	{
 		Jump();
 	}

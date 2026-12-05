@@ -364,6 +364,117 @@ FHurgadorPose FHurgadorMind::StruckPose() const
 	return Out;
 }
 
+void FHurgadorMind::Seize()
+{
+	if (State == EHurgadorState::Recovering && Time <= 0.f)
+	{
+		SeizedAt = GetHook();
+		LeftFrom = Pose;
+		Hits = 0;
+		Flinch = 0.f;
+		SetState(EHurgadorState::Dragging);
+	}
+	Pulled = 0;
+}
+
+void FHurgadorMind::Hit(int32 Count)
+{
+	if (State != EHurgadorState::Dragging || Time > DragTime)
+	{
+		return;
+	}
+	Hits += Count;
+	Flinch = 1.f;
+	if (Hits >= HitsToRelease)
+	{
+		LeftFrom = Pose;
+		SetState(EHurgadorState::Releasing);
+	}
+}
+
+float FHurgadorMind::GetGrip() const
+{
+	return State == EHurgadorState::Dragging ? Ease(Time / 0.15f)
+		: State == EHurgadorState::Releasing ? 1.f - Ease(Time / 0.15f) : 0.f;
+}
+
+FHurgadorPose FHurgadorMind::DraggingPose(const FVector& Ring, float Pull, float Elapsed) const
+{
+	const float Side = Striker ? 1.f : -1.f;
+	FHurgadorPose Out = StruckPose();
+	const FHurgadorArm Cast = StrikeArm(Striker, AimAt);
+	FHurgadorArm& Arm = Out.Arm[Striker];
+	// El hombro se mete en la madriguera y el codo sale hacia fuera para dejar sitio
+	Arm.Shoulder = FMath::Lerp(Cast.Shoulder, FVector(-34.f, 34.f * Side, 10.f), Pull);
+	Arm.Wrist = FVector(Ring.X, Ring.Y, Ring.Z) - Cast.Aim * HurgadorShape::CurlX + Cast.Up * HurgadorShape::Curl;
+	Arm.Pole = Direction(Cast.Pole, FVector(-0.15f, 0.75f * Side, 0.7f), Pull);
+
+	// La cabeza se retira según llega la presa, y se relame
+	const FHurgadorPose Wound = WoundPose();
+	Out.Head = Mix(Out.Head, Wound.Head, Ease(Elapsed / 0.9f));
+	// y se encabrita para que la pierna le pase por debajo
+	Out.Head.At += FVector(-16.f * Pull, -16.f * Side * Pull, 30.f * Pull);
+	Out.Head.Gape = 18.f + 11.f * FMath::Sin(Elapsed * 9.f);
+	return Out;
+}
+
+void FHurgadorMind::Drag()
+{
+	const FVector Bearing = SeizedAt.GetSafeNormal2D();
+	const float Start = SeizedAt.Size2D();
+	const float End = FMath::Min(MouthReach, Start - 30.f);
+	// A tirones: avanza, se para a coger fuerza y vuelve a tirar
+	const float Part = FMath::Clamp((Time - DragFrom) / (DragTime - DragFrom), 0.f, 1.f);
+	const float Tugged = Part - 0.85f * FMath::Sin(2.f * PI * Tugs * Part) / (2.f * PI * Tugs);
+	// El tirón, cuando más deprisa la arrastra
+	if (Pulled < Tugs && Part >= (Pulled + 0.5f) / Tugs)
+	{
+		++Pulled;
+		bTugged = true;
+	}
+	const float Down = Ease((Time - DragTime) / SwallowTime);
+	// Ya en la boca, un último tirón la mete hasta el fondo, cada vez más abajo
+	const float Gulp = FMath::Clamp((Time - DragTime) / SwallowTime, 0.f, 1.f);
+	const float Distance = FMath::Lerp(FMath::Lerp(Start, End, Tugged), -45.f, Down);
+
+	// Al pasar por encima del aro el garfio se levanta
+	float Edge = 0.f, Best = -2.f;
+	for (int32 Index = 0; Index < 90; ++Index)
+	{
+		const FVector Point = HurgadorShape::Teardrop(2.f * PI * Index / 90.f);
+		const float Match = FVector::DotProduct(Point.GetSafeNormal2D(), Bearing);
+		if (Match > Best)
+		{
+			Best = Match;
+			Edge = Point.Size2D();
+		}
+	}
+	const float Over = Ease(1.f - (Distance - Edge - 14.f) / 30.f);
+	const float Jolt = Flinch * FMath::Sin(Flinch * 14.f);
+	FVector Ring = Bearing * (Distance + 7.f * Jolt);
+	Ring.Z = AnkleHeight + 17.f * Over - 150.f * Gulp * Gulp + 4.f * FMath::Abs(Jolt);
+
+	const float Pull = FMath::Clamp((Start - Distance) / FMath::Max(Start - End, 1.f), 0.f, 1.f);
+	const FHurgadorPose Goal = DraggingPose(Ring, Pull, Time);
+	const float Settle = Ease(Time / DragFrom);
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		Pose.Arm[Index] = Mix(LeftFrom.Arm[Index], Goal.Arm[Index], Index == Striker ? 1.f : Settle);
+	}
+	Pose.Head = Mix(LeftFrom.Head, Goal.Head, Settle);
+	Pose.Head.At += FVector(-5.f, 0.f, 4.f) * Flinch;
+	if (Down > 0.f)
+	{
+		// Se hunde detrás de ella
+		const FHurgadorPose Below = HiddenPose();
+		const float After = Ease((Time - DragTime - 0.3f) / (SwallowTime - 0.3f));
+		// La otra mano sale del suelo por arriba y entra por la boca, como al retirarse
+		const int32 Free = 1 - Striker;
+		Pose.Arm[Free] = Through(Below.Arm[Free], UpPose().Arm[Free], Pose.Arm[Free], 1.f - After);
+		Pose.Head = Mix(Pose.Head, Below.Head, After);
+	}
+}
+
 void FHurgadorMind::BeginStrike(const FVector& Target)
 {
 	LeftFrom = Pose;
@@ -376,6 +487,11 @@ void FHurgadorMind::Tick(float DeltaSeconds, bool bSensed, const FVector& Target
 {
 	Time += DeltaSeconds;
 	bStruck = false;
+	bSwallowed = false;
+	bTugged = false;
+	Flinch = FMath::Max(Flinch - DeltaSeconds * 3.f, 0.f);
+	DeafFor = FMath::Max(DeafFor - DeltaSeconds, 0.f);
+	bSensed &= DeafFor <= 0.f;
 	Lost = bSensed ? 0.f : Lost + DeltaSeconds;
 	const float Wanted = bSensed
 		? FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(Target.Y, Target.X)), -MaxYaw, MaxYaw) : Yaw;
@@ -506,6 +622,41 @@ void FHurgadorMind::Tick(float DeltaSeconds, bool bSensed, const FVector& Target
 		{
 			SinceStrike = 0.f;
 			SetState(EHurgadorState::Probing);
+		}
+		break;
+	}
+
+	case EHurgadorState::Dragging:
+		Shake = 0.15f;
+		Drag();
+		if (Time >= DragTime + SwallowTime)
+		{
+			bSwallowed = true;
+			Pose = HiddenPose();
+			DeafFor = DeafTime;
+			SetState(EHurgadorState::Hidden);
+		}
+		break;
+
+	case EHurgadorState::Releasing:
+	{
+		Shake = 0.f;
+		const float Side = Striker ? 1.f : -1.f;
+		FHurgadorPose Recoil = WoundPose();
+		// Primero se desengancha de lado y después se aparta por lo alto
+		const float Open = Ease(Time / 0.25f);
+		const float Away = Ease((Time - 0.2f) / (ReleaseTime - 0.2f));
+		FHurgadorArm Unhooked = LeftFrom.Arm[Striker];
+		Unhooked.Wrist += Unhooked.Up * 24.f + FVector(0.f, 0.f, 12.f);
+		Pose.Arm[Striker] = Mix(Mix(LeftFrom.Arm[Striker], Unhooked, Open), Recoil.Arm[Striker], Away);
+		Pose.Arm[1 - Striker] = Mix(LeftFrom.Arm[1 - Striker], Recoil.Arm[1 - Striker], Away);
+		Recoil.Head.Gape = 34.f;
+		Pose.Head = Mix(LeftFrom.Head, Recoil.Head, Ease(Time / 0.3f));
+		if (Time >= ReleaseTime)
+		{
+			LeftFrom = Pose;
+			DeafFor = DeafTime;
+			SetState(EHurgadorState::Retreating);
 		}
 		break;
 	}

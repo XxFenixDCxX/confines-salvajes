@@ -29,6 +29,9 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Lo deja ya clavado en On, con la punta en Point: para lo que no tiene colisión */
+	void Plant(USceneComponent& On, const FVector& Point, const FVector& Direction);
+
 	/** Hasta dónde se oye al clavarse (cm) */
 	float ImpactNoise = 0.f;
 

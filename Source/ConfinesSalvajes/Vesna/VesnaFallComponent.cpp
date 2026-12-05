@@ -12,6 +12,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Vesna/VesnaAnimInstance.h"
+#include "Vesna/VesnaDragComponent.h"
 #include "Vesna/VesnaFall.h"
 #include "Vesna/VesnaStanceComponent.h"
 
@@ -51,7 +52,9 @@ void UVesnaFallComponent::HandleDied(const FVector& Direction)
 {
 	ACharacter* Character = Cast<ACharacter>(GetOwner());
 	UVesnaStanceComponent* Stance = Character ? Character->FindComponentByClass<UVesnaStanceComponent>() : nullptr;
-	if (bDown || !Stance)
+	// Enganchada, quien la arrastra se la lleva: reaparece al tragársela
+	const UVesnaDragComponent* Drag = Character ? Character->FindComponentByClass<UVesnaDragComponent>() : nullptr;
+	if (bDown || !Stance || (Drag && Drag->IsSeized()))
 	{
 		return;
 	}

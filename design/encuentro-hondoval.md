@@ -134,6 +134,19 @@ reaparece en el último punto de control.
 - En vídeo solo se han visto los ruidos de correr y caer; los de las armas, sin probar en juego.
 - El test no cuenta los surcos: algún garfio puede hundirse unos centímetros en sus crestas.
 
+### Agarre y arrastre (aprobado en vídeo, 2026-12-05)
+- `FHurgadorMind` (estados de arrastrar y soltar), `Vesna/VesnaDrag` (posturas) y
+  `UVesnaDragComponent`. Tests `ConfinesSalvajes.Hurgador.Arrastrar` y `Vesna.Arrastre`.
+- Engancha si el tobillo queda a menos de 30 cm del hueco del garfio. Arrastra 4,6 s a
+  tirones y tarda 0,9 s en tragársela.
+- Vesna golpea con el clic de atacar: tres golpes de espada o muleta, o un virote si la
+  ballesta está cargada (se queda clavado en el antebrazo). Suelta, queda sordo 6 s.
+- Si se la traga: fundido y reaparición en el último punto de control.
+- **Daño** (aprobado en vídeo, 2026-12-05; para que escapar no salga gratis): 15 al engancharla y 5 en cada uno de los 4 tirones (editables en `ACSHurgador`).
+  Sin vida deja de defenderse, se la lleva y reaparece.
+- Conocido: la ballesta de la mochila puede hundirse unos centímetros en el suelo; al
+  tragársela el tronco roza la punta de la boca; sigue sin colisión.
+
 ## 3. Hondoval en bloques
 Nivel propio, por script: casa de Vesna → huertos con una madriguera vacía → linde con un
 borde bajo y uno alto marcados `Trepable` → paso con surcos y salientes de refugio →
