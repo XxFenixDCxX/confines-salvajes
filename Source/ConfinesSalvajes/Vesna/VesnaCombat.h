@@ -22,6 +22,12 @@ struct CONFINESSALVAJES_API FVesnaCombat
 	/** La hoja ha chocado en el instante ContactTime del golpe: se frena ahí y rebota */
 	void Impact(float ContactTime);
 
+	/**
+	 *  Le han dado: deja de apuntar, el golpe de espada se frena donde iba y la recarga se suelta.
+	 *  Durante Seconds no hace nada más; si la recarga no había puesto el virote, después la repite
+	 */
+	void Stun(float Seconds);
+
 	/** Coloca el golpe en un instante concreto: para buscar dónde choca la hoja */
 	void Scrub(float Time) { State.Time = Time; }
 
@@ -41,6 +47,9 @@ private:
 
 	FVesnaAttackState State;
 	float HeldFor = 0.f;
+	float StunnedFor = 0.f;
+	/** Le queda una recarga que un golpe no le dejó terminar */
+	bool bOwesReload = false;
 	bool bAimHeld = false;
 	/** Botón pulsado y aún sin decidir si es toque o mantenido */
 	bool bPending = false;

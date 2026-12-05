@@ -22,6 +22,7 @@ else:
 #include "Vesna/VesnaSword.h"
 #include "Combat/CSHealthComponent.h"
 #include "Combat/CSTrainingDummy.h"
+#include "Combat/CSStrikingPost.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Camera/CameraComponent.h"
@@ -332,6 +333,98 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 		if (F == 150) UE_LOG(LogTemp, Warning, TEXT("ARRIMADA %.1f"), FVector::Dist2D(C->GetActorLocation(), At));
 		if (F >= 60) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
 		if (F > 810) FPlatformMisc::RequestExit(false);
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaDano")))
+	{
+		// En Lvl_Pruebas, ante el poste que golpea: por los cuatro lados, andando, corriendo, con las armas,
+		// agachada, de rodillas, apuntando y cortando la recarga. -VesnaCerca acerca la camara
+		const bool bClose = FParse::Param(FCommandLine::Get(), TEXT("VesnaCerca"));
+		AConfinesSalvajesCharacter* V = Cast<AConfinesSalvajesCharacter>(C);
+		static ACSStrikingPost* Post = nullptr; static float Yaw = 0.f; static float Health = 100.f;
+		if (F == 55) { TArray<AActor*> All; UGameplayStatics::GetAllActorsOfClass(C, ACSStrikingPost::StaticClass(), All); if (All.Num()) Post = Cast<ACSStrikingPost>(All[0]); }
+		if (!Post) return;
+		UCSHealthComponent* HP = C->FindComponentByClass<UCSHealthComponent>();
+		const FVector Spot = Post->GetActorLocation() + FVector(0.f, 95.f, 0.f);
+		const FVector Away = Post->GetActorLocation() + FVector(-500.f, 600.f, 0.f);
+		const auto Put = [&](const FVector& Where, float Heading)
+		{
+			Yaw = Heading; const FRotator R(0.f, Heading, 0.f);
+			C->SetActorLocationAndRotation(FVector(Where.X, Where.Y, C->GetActorLocation().Z), R);
+			C->GetCharacterMovement()->StopMovementImmediately();
+			PC->SetControlRotation(R);
+			HP->Restore();
+		};
+		const auto Tap = [&](int32 T) { if (F == T) Stance->PressAttack(); if (F == T + 3) Stance->ReleaseAttack(); };
+		// El golpe llega unos 34 fotogramas despues de provocar al poste
+		const auto Blow = [&](int32 T, float Heading) { if (F == T) { Put(Spot, Heading); Post->Provoke(); } if (F == T + 70) Put(Away, Heading); };
+		// Quieta con la muleta: de frente, por la espalda, por su izquierda y por su derecha
+		if (F == 60) Put(Away, 0.f);
+		Blow(80, 0.f); Blow(180, 180.f); Blow(280, 90.f); Blow(380, -90.f);
+		// Andando y corriendo contra el brazo
+		if (F == 480) { Put(Spot - FVector(125.f, 0.f, 0.f), 0.f); Post->Provoke(); }
+		if (F >= 481 && F < 560) V->DoMove(0.f, 1.f);
+		if (F == 580) { Put(Spot - FVector(330.f, 0.f, 0.f), 0.f); Stance->SetWantsToRun(true); }
+		if (F == 583) Post->Provoke();
+		if (F >= 581 && F < 650) V->DoMove(0.f, 1.f);
+		if (F == 660) { Stance->SetWantsToRun(false); Put(Away, 0.f); }
+		// Con la espada: en guardia, y a mitad de un tajo
+		if (F == 670) Stance->DrawWeapon(EVesnaWeapon::Sword);
+		Blow(720, 0.f); Blow(820, 180.f); Tap(846);
+		// Agachada y de rodillas, con la muleta
+		if (F == 920) Stance->SetStance(EVesnaStance::Movement);
+		if (F == 960) Stance->PressCrouch(); if (F == 963) Stance->ReleaseCrouch();
+		Blow(990, 90.f);
+		if (F == 1070) Stance->PressCrouch(); if (F == 1095) Stance->ReleaseCrouch();
+		Blow(1120, 0.f);
+		if (F == 1200) Stance->PressCrouch(); if (F == 1203) Stance->ReleaseCrouch();
+		if (F == 1235) Stance->PressCrouch(); if (F == 1238) Stance->ReleaseCrouch();
+		// Con la ballesta: apuntando, cortando la recarga al tensar y con el virote en los dedos, y de rodillas
+		if (F == 1250) Stance->DrawWeapon(EVesnaWeapon::Crossbow);
+		if (F == 1295) Stance->SetWantsToAim(true);
+		Blow(1305, 0.f);
+		// En los dos cortes de recarga se queda ante el poste hasta que la ha repetido
+		const auto Stay = [&](int32 T) { if (F == T) { Put(Spot, 0.f); Post->Provoke(); } if (F == T + 114) Put(Away, 0.f); };
+		Stay(1410); Tap(1418);
+		Stay(1600); Tap(1594);
+		if (F == 1730) Stance->SetWantsToAim(false);
+		if (F == 1745) Stance->PressCrouch(); if (F == 1748) Stance->ReleaseCrouch();
+		if (F == 1770) Stance->PressCrouch(); if (F == 1795) Stance->ReleaseCrouch();
+		Blow(1820, 180.f);
+		const FRotator R(0.f, Yaw, 0.f);
+		if (F == 56)
+		{
+			UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
+			Fill->SetupAttachment(Cam->GetRootComponent());
+			Fill->RegisterComponent();
+			Fill->SetIntensityUnits(ELightUnits::Candelas);
+			Fill->SetIntensity(bClose ? 10.f : 30.f);
+			Fill->SetAttenuationRadius(1500.f);
+			Fill->SetCastShadows(false);
+		}
+		const bool bLow = (F >= 960 && F < 1235) || F >= 1745;
+		const FVector Look = Spot + FVector(0.f, -15.f, bLow ? 65.f : 88.f);
+		// -VesnaCenital: desde arriba, para ver donde toca el brazo
+		// -VesnaDelante: de frente a ella, para ver las manos y la muleta
+		const FVector Side3 = FParse::Param(FCommandLine::Get(), TEXT("VesnaDelante")) ? (R.Vector() * 0.9f + FVector(0.f, 0.45f, 0.28f)) : FVector(0.35f, 0.9f, 0.28f);
+		const FVector Eye = FParse::Param(FCommandLine::Get(), TEXT("VesnaCenital")) ? Look + FVector(0.f, 0.05f, 1.f).GetSafeNormal() * 520.f
+			: Look + Side3.GetSafeNormal() * (bClose ? 330.f : 610.f);
+		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
+		PC->SetViewTarget(Cam);
+		if (HP->GetHealth() != Health) { Health = HP->GetHealth(); UE_LOG(LogTemp, Warning, TEXT("DANO %d vida %.0f"), F, Health); }
+		if (Stance->IsHurt())
+		{
+			const USkeletalMeshComponent* M = C->GetMesh();
+			const UVesnaAnimInstance* A = Cast<UVesnaAnimInstance>(M->GetAnimInstance());
+			const FVector Foot = M->GetSocketLocation(TEXT("foot_l"));
+			const FVector Tip = M->GetComponentTransform().TransformPosition(A->GetTargets().CrutchTip);
+			const FVector Pit = M->GetSocketTransform(TEXT("upperarm_l"), RTS_Component).GetLocation() + VesnaGait::ArmpitOffset;
+			const FVesnaAttackState& S = Stance->GetCombat().GetState();
+			UE_LOG(LogTemp, Warning, TEXT("DANO %d t %.2f pie %s contera %s axila %.1f ataque %d tiempo %.2f"), F, Stance->GetHurt().Time,
+				*Foot.ToCompactString(), *Tip.ToCompactString(), FVector::Dist(Pit, A->GetTargets().CrutchTip), int32(S.Attack), S.Time);
+		}
+		if (F >= 70) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), true, false);
+		if (F > 1900) FPlatformMisc::RequestExit(false);
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaVirote")))

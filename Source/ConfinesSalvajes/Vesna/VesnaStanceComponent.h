@@ -8,6 +8,7 @@
 #include "Vesna/VesnaGait.h"
 #include "VesnaStanceComponent.generated.h"
 
+class UCSHealthComponent;
 class UEnhancedInputComponent;
 class UInputAction;
 class UInputMappingContext;
@@ -67,6 +68,18 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Vesna")
 	void ToggleStance();
+
+	/** Atiende a su vida: al recibir daño se encoge */
+	void WatchHealth(UCSHealthComponent* Health);
+
+	/** Encaja un golpe que la empuja hacia Direction (en el mundo; cero si no se sabe: de frente) */
+	void Flinch(const FVector& Direction);
+
+	/** Mientras encaja un golpe no anda, no salta, no trepa ni atiende a atacar o agacharse */
+	UFUNCTION(BlueprintPure, Category = "Vesna")
+	bool IsHurt() const { return Hurt.Time >= 0.f; }
+
+	const FVesnaHurt& GetHurt() const { return Hurt; }
 
 	/** Trepando no atiende a los botones de armas, atacar, agacharse ni correr */
 	void SetLocked(bool bNewLocked) { bLocked = bNewLocked; bCrouchHeld = false; }
@@ -237,6 +250,11 @@ protected:
 private:
 
 	void ApplySpeed();
+	/** Hacia dónde mira: hacia donde anda, hacia la cámara (apuntando) o hacia ningún lado (encajando un golpe) */
+	void ApplyFacing();
+	void UpdateHurt(float DeltaTime);
+	void HandleDamaged(float Damage, const FVector& Direction) { Flinch(Direction); }
+	void HandleDied(const FVector& Direction);
 	void CreateParts(const TArray<TSoftObjectPtr<USkeletalMesh>>& Meshes, TArray<TObjectPtr<USkeletalMeshComponent>>& Out);
 	void UpdateProps();
 	/** Orienta la muleta desde la mano o la axila hasta el punto de apoyo que marca la animación, y la alarga */
@@ -278,6 +296,11 @@ private:
 
 	bool bWantsToRun = false;
 	bool bLocked = false;
+
+	FVesnaHurt Hurt;
+	/** Provisional, hasta que esté la caída: sin vida, al poco la recupera. Negativo si la tiene */
+	float RestoreIn = -1.f;
+	TWeakObjectPtr<UCSHealthComponent> Watched;
 
 	EVesnaWeapon Weapon = EVesnaWeapon::Sword;
 

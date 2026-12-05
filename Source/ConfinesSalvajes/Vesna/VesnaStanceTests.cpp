@@ -6,6 +6,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/CapsuleComponent.h"
@@ -20,7 +21,9 @@
 #include "Vesna/VesnaGait.h"
 #include "Vesna/VesnaStanceComponent.h"
 #include "Vesna/VesnaSword.h"
+#include "Combat/CSHealthBarComponent.h"
 #include "Combat/CSHealthComponent.h"
+#include "Combat/CSStrikingPost.h"
 #include "Combat/CSTrainingDummy.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -581,6 +584,238 @@ bool FVesnaBoltTest::RunTest(const FString& Parameters)
 		Flying->Tick(Step);
 	}
 	TestTrue(TEXT("En un muro también se queda"), Flying->GetAttachParentActor() == Wall && Flying->GetTip().Y > 554.f && Flying->GetTip().Y < 558.f);
+
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVesnaHurtTest, "ConfinesSalvajes.Vesna.Golpe",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVesnaHurtTest::RunTest(const FString& Parameters)
+{
+	constexpr float Step = 1.f / 60.f;
+
+	// Le den cuando le den, el pie y la contera no patinan: quietos en el suelo, y si cambian de sitio es por el aire y de uno en uno
+	const FVector2D Sides[] = { FVector2D(0.f, -1.f), FVector2D(0.f, 1.f), FVector2D(1.f, 0.f), FVector2D(-1.f, 0.f) };
+	int32 Case = 0;
+	for (const FVector2f& Mode : { FVector2f(0.f, 0.f), FVector2f(1.f, 0.f), FVector2f(0.f, 1.f), FVector2f(1.f, 1.f) })
+	{
+		for (int32 Gait = 0; Gait < 3; ++Gait)
+		{
+			for (int32 Beat = 0; Beat < 20; ++Beat, ++Case)
+			{
+				FVesnaGaitState State;
+				State.Draw = Mode.X;
+				State.Crouch = Mode.Y;
+				State.Move = Gait > 0 ? 1.f : 0.f;
+				State.Run = Gait > 1 && State.Draw <= 0.f && State.Crouch <= 0.f ? 1.f : 0.f;
+				State.Phase = Beat / 20.f;
+				State.Time = 3.f;
+				const FVesnaTargets Before = VesnaGait::Evaluate(State);
+				State.Hurt.Push = Sides[Case % 4];
+				FVesnaTargets Landed, Previous = Before;
+				float Slid = 0.f, Both = 0.f, Jump = 0.f, Bent = 0.f, Under = 0.f;
+				for (float Time = 0.f; Time < VesnaGait::HurtTime; Time += Step)
+				{
+					State.Hurt.Time = Time;
+					const FVesnaTargets Now = VesnaGait::Evaluate(State);
+					const float Foot = FVector::Dist2D(Now.Ankle, Previous.Ankle);
+					const float Tip = FVector::Dist2D(Now.CrutchTip, Previous.CrutchTip);
+					// Ya bajado lo que fuera en el aire
+					if (Time > VesnaGait::HurtIn + Step)
+					{
+						if (Time < VesnaGait::HurtFootFrom)
+						{
+							Slid = FMath::Max3(Slid, Foot, Tip);
+						}
+						if (Foot > 0.6f && Tip > 0.6f)
+						{
+							Both = FMath::Max(Both, FMath::Min(Foot, Tip));
+						}
+					}
+					Jump = FMath::Max(Jump, static_cast<float>(FVector::Dist(Now.PelvisOffset, Previous.PelvisOffset)));
+					if (Now.Combat <= 0.f)
+					{
+						Bent = FMath::Max(Bent, FMath::Abs(static_cast<float>(FVector::Dist(Now.CrutchGrip, Now.CrutchTip)) - VesnaGait::CrutchLength));
+					}
+					Under = FMath::Max(Under, static_cast<float>(-Now.CrutchTip.Z));
+					Previous = Now;
+				}
+				const FString Name = FString::Printf(TEXT("Golpe en arma %.0f agachada %.0f marcha %d fase %d:"), Mode.X, Mode.Y, Gait, Beat);
+				TestTrue(FString::Printf(TEXT("%s apoyos quietos (%.2f)"), *Name, Slid), Slid < 0.01f);
+				TestTrue(FString::Printf(TEXT("%s recoloca de uno en uno (%.2f)"), *Name, Both), Both <= 0.f);
+				TestTrue(FString::Printf(TEXT("%s sin saltos de cadera (%.1f)"), *Name, Jump), Jump < 5.f);
+				TestTrue(FString::Printf(TEXT("%s muleta rígida (%.2f)"), *Name, Bent), Bent < 0.15f);
+				TestTrue(FString::Printf(TEXT("%s contera sobre el suelo"), *Name), Under < 0.01f);
+
+				State.Hurt.Time = VesnaGait::HurtTime - 0.001f;
+				const FVesnaTargets End = VesnaGait::Evaluate(State);
+				State.Hurt.Time = -1.f;
+				State.Move = State.Run = 0.f;
+				const FVesnaTargets Rest = VesnaGait::Evaluate(State);
+				TestTrue(FString::Printf(TEXT("%s acaba en reposo"), *Name), End.Ankle.Equals(Rest.Ankle, 0.2f)
+					&& End.CrutchTip.Equals(Rest.CrutchTip, 0.2f) && End.PelvisOffset.Equals(Rest.PelvisOffset, 0.2f));
+			}
+		}
+	}
+
+	// Se encoge hacia el lado contrario, y de rodillas sin levantarse
+	for (const float Kneel : { 0.f, 1.f })
+	{
+		for (const FVector2D& Push : Sides)
+		{
+			FVesnaGaitState State;
+			State.Crouch = State.Kneel = Kneel;
+			const FVesnaTargets Calm = VesnaGait::Evaluate(State);
+			State.Hurt.Push = Push;
+			State.Hurt.Time = 0.16f;
+			const FVesnaTargets Now = VesnaGait::Evaluate(State);
+			const FVector Moved = Now.PelvisOffset - Calm.PelvisOffset;
+			TestTrue(TEXT("La cadera se va con el golpe"), FVector2D(Moved.X, Moved.Y).Dot(Push) > 0.5f);
+			TestTrue(TEXT("Esconde la cabeza"), Now.HeadPitch > Calm.HeadPitch + 5.f);
+			TestTrue(TEXT("No se levanta"), Now.PelvisOffset.Z <= Calm.PelvisOffset.Z + 0.01f && Now.CrutchLay == Calm.CrutchLay);
+		}
+	}
+
+	// Corta lo que esté haciendo con el arma
+	FVesnaCombat Combat;
+	int32 Fired = 0;
+	const auto Run = [&Combat, &Fired](float Seconds, EVesnaWeapon Weapon)
+	{
+		for (float Time = 0.f; Time < Seconds; Time += Step)
+		{
+			Fired += Combat.Update(Step, true, Weapon) ? 1 : 0;
+		}
+	};
+	const auto Tap = [&Combat, &Run](EVesnaWeapon Weapon)
+	{
+		Combat.PressAttack();
+		Combat.ReleaseAttack();
+		Run(Step, Weapon);
+	};
+	Tap(EVesnaWeapon::Sword);
+	Run(0.15f, EVesnaWeapon::Sword);
+	Combat.Stun(VesnaGait::HurtTime);
+	TestTrue(TEXT("El tajo se frena donde iba"), Combat.GetState().Rebound >= 0.f);
+	Tap(EVesnaWeapon::Sword);
+	Run(1.f, EVesnaWeapon::Sword);
+	TestFalse(TEXT("Y un toque dado mientras tanto no se guarda"), Combat.IsBusy());
+
+	// Cortes en distintos momentos de la recarga: antes de enganchar, tensando, ya tensada, con el virote en los dedos y ya puesto
+	for (const float At : { 0.2f, 0.55f, 0.8f, 1.0f, 1.3f })
+	{
+		Combat = FVesnaCombat();
+		Fired = 0;
+		Combat.SetAimHeld(true);
+		Run(0.5f, EVesnaWeapon::Crossbow);
+		Tap(EVesnaWeapon::Crossbow);
+		while (Combat.GetState().Attack != EVesnaAttack::Reload || Combat.GetState().Time < At)
+		{
+			Run(Step, EVesnaWeapon::Crossbow);
+		}
+		FVesnaGaitState State;
+		State.Draw = 1.f;
+		State.Weapon = EVesnaWeapon::Crossbow;
+		State.Attack = Combat.GetState();
+		FVesnaTargets Previous = VesnaGait::Evaluate(State);
+		Combat.Stun(VesnaGait::HurtTime);
+		const bool bSet = At >= VesnaGait::ReloadBoltSet;
+		float Weight = 0.f, Left = 0.f;
+		bool bAgain = false;
+		for (float Time = 0.f; Time < 3.f; Time += Step)
+		{
+			Run(Step, EVesnaWeapon::Crossbow);
+			State.Attack = Combat.GetState();
+			const FVesnaTargets Now = VesnaGait::Evaluate(State);
+			Weight = FMath::Max(Weight, FMath::Abs(Now.AttackWeight - Previous.AttackWeight));
+			Left = FMath::Max(Left, FMath::Abs(Now.LeftOff - Previous.LeftOff));
+			if (Time < VesnaGait::HurtTime - Step)
+			{
+				TestTrue(TEXT("Encajando no apunta ni empieza otra recarga"), State.Attack.Aim <= 1.f
+					&& (State.Attack.Attack == EVesnaAttack::None || State.Attack.Cut >= 0.f));
+			}
+			bAgain |= Time > VesnaGait::HurtTime - Step && State.Attack.Attack == EVesnaAttack::Reload;
+			if (At >= VesnaGait::ReloadDrawn)
+			{
+				TestTrue(TEXT("Tensada, la cuerda no se suelta"), Now.StringDraw >= 0.999f);
+			}
+			Previous = Now;
+		}
+		TestTrue(FString::Printf(TEXT("Corte en %.2f: manos sin saltos (%.2f, %.2f)"), At, Weight, Left), Weight < 0.12f && Left < 0.16f);
+		TestEqual(FString::Printf(TEXT("Corte en %.2f: repite solo si faltaba el virote"), At), bAgain, !bSet);
+		TestTrue(TEXT("Y acaba cargada y apuntando"), Combat.GetState().bLoaded && Combat.GetState().Aim >= 1.f);
+	}
+
+	// En el mundo: daño, invulnerabilidad, parada e inmunidad
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	// Un personaje solo recibe daño si hay reglas de juego
+	World->SetGameInstance(NewObject<UGameInstance>(GEngine));
+	World->SetGameMode(FURL());
+	ACharacter* Character = World->SpawnActor<ACharacter>(FVector(0.f, 0.f, 96.f), FRotator::ZeroRotator);
+	UCSHealthComponent* Health = NewObject<UCSHealthComponent>(Character);
+	Health->GraceTime = 0.8f;
+	Health->RegisterComponent();
+	UVesnaStanceComponent* Stance = NewObject<UVesnaStanceComponent>(Character);
+	Stance->RegisterComponent();
+	Stance->WatchHealth(Health);
+	const auto Hit = [Character](float Damage)
+	{
+		UGameplayStatics::ApplyPointDamage(Character, Damage, FVector::ForwardVector, FHitResult(), nullptr, nullptr, nullptr);
+	};
+	const auto Pass = [&](float Seconds)
+	{
+		for (float Time = 0.f; Time < Seconds; Time += Step)
+		{
+			static_cast<UActorComponent*>(Health)->TickComponent(Step, LEVELTICK_All, nullptr);
+			static_cast<UActorComponent*>(Stance)->TickComponent(Step, LEVELTICK_All, nullptr);
+		}
+	};
+	Hit(20.f);
+	TestEqual(TEXT("Pierde vida"), Health->GetHealth(), 80.f);
+	TestTrue(TEXT("Y encaja el golpe, sin andar"), Stance->IsHurt() && Stance->GetTargetSpeed() == 0.f);
+	Hit(20.f);
+	TestEqual(TEXT("Justo después no le entra otro"), Health->GetHealth(), 80.f);
+	Stance->PressCrouch();
+	TestTrue(TEXT("Encajando no se agacha"), Stance->GetPosture() == EVesnaPosture::Standing);
+	Pass(0.72f);
+	TestTrue(TEXT("Se rehace"), !Stance->IsHurt() && Stance->GetTargetSpeed() > 0.f);
+	Pass(0.15f);
+	Health->SetImmune(true);
+	Hit(20.f);
+	TestTrue(TEXT("Inmune (trepando) no le pasa nada"), Health->GetHealth() == 80.f && !Stance->IsHurt());
+	Health->SetImmune(false);
+	Hit(200.f);
+	Pass(3.2f);
+	TestEqual(TEXT("Provisional: sin vida, la recupera al poco"), Health->GetHealth(), 100.f);
+	TestTrue(TEXT("La barra no se ve sin golpes y se va tras ellos"), UCSHealthBarComponent::Opacity(-1.f) == 0.f
+		&& UCSHealthBarComponent::Opacity(1.f) == 1.f && UCSHealthBarComponent::Opacity(5.f) == 0.f);
+
+	// El poste avisa antes de barrer, pega una vez y se frena en el cuerpo
+	Pass(1.f);
+	ACSStrikingPost* Post = World->SpawnActor<ACSStrikingPost>(FVector(-90.f, 0.f, 0.f), FRotator::ZeroRotator);
+	Post->Provoke();
+	float Warned = 0.f, Stopped = ACSStrikingPost::EndAngle;
+	for (float Time = 0.f; Time < 4.f; Time += Step)
+	{
+		Post->Tick(Step);
+		static_cast<UActorComponent*>(Health)->TickComponent(Step, LEVELTICK_All, nullptr);
+		if (Health->GetHealth() == 100.f)
+		{
+			Warned += Step;
+		}
+		else if (Stopped == ACSStrikingPost::EndAngle)
+		{
+			Stopped = Post->GetArmAngle();
+		}
+	}
+	TestEqual(TEXT("Una brazada, un golpe"), Health->GetHealth(), 80.f);
+	TestTrue(TEXT("Con aviso"), Warned > ACSStrikingPost::WarnTime);
+	TestTrue(FString::Printf(TEXT("No la atraviesa (%.0f)"), Stopped), Stopped < 0.f);
+	TestTrue(TEXT("Y vuelve a su sitio"), Post->IsResting() && FMath::IsNearlyEqual(Post->GetArmAngle(), ACSStrikingPost::RestAngle, 0.1f));
 
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);

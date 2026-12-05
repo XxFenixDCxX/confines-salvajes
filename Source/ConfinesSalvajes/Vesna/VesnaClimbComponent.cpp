@@ -1,6 +1,7 @@
 // Confines Salvajes
 
 #include "Vesna/VesnaClimbComponent.h"
+#include "Combat/CSHealthComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
@@ -106,7 +107,7 @@ bool UVesnaClimbComponent::TryClimb()
 {
 	ACharacter* Character = Cast<ACharacter>(GetOwner());
 	UVesnaStanceComponent* Stance = Character ? Character->FindComponentByClass<UVesnaStanceComponent>() : nullptr;
-	if (IsBusy() || !Stance || Stance->GetCombat().IsBusy() || !Character->GetCharacterMovement()->IsMovingOnGround()
+	if (IsBusy() || !Stance || Stance->GetCombat().IsBusy() || Stance->IsHurt() || !Character->GetCharacterMovement()->IsMovingOnGround()
 		|| !FindLedge(Ledge))
 	{
 		return false;
@@ -124,6 +125,11 @@ void UVesnaClimbComponent::SetPhase(EPhase NewPhase)
 {
 	Phase = NewPhase;
 	Time = 0.f;
+	// Desde que va a por el borde hasta que está en pie arriba, nada le hace daño
+	if (UCSHealthComponent* Health = GetOwner()->FindComponentByClass<UCSHealthComponent>())
+	{
+		Health->SetImmune(IsBusy());
+	}
 }
 
 void UVesnaClimbComponent::PlaceBody()

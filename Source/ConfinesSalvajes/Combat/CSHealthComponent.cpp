@@ -49,7 +49,7 @@ void UCSHealthComponent::HandleAnyDamage(AActor* DamagedActor, float Damage, con
 {
 	const FVector Direction = Incoming;
 	Incoming = FVector::ZeroVector;
-	const float Done = Health.Take(Damage);
+	const float Done = bImmune ? 0.f : Health.Take(Damage);
 	if (Done <= 0.f)
 	{
 		return;

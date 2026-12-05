@@ -614,6 +614,23 @@ void UVesnaAnimInstance::UpdateTargets(float DeltaSeconds)
 		return;
 	}
 
+	const FVesnaHurt& Hurt = Stance->GetHurt();
+	if (Hurt.Time >= 0.f)
+	{
+		// Encajando un golpe la marcha se queda donde estaba; al rehacerse acaba en reposo
+		State.Hurt = Hurt;
+		State.Attack = Stance->GetCombat().GetState();
+		State.Air = FMath::FInterpConstantTo(State.Air, Character->GetCharacterMovement()->IsFalling() ? 1.f : 0.f, DeltaSeconds, 5.f);
+		Targets = VesnaGait::Evaluate(State);
+		OnGround(DeltaSeconds);
+		return;
+	}
+	if (State.Hurt.Time >= 0.f)
+	{
+		State.Hurt.Time = -1.f;
+		State.Move = State.Run = 0.f;
+	}
+
 	const float Speed = Character->GetVelocity().Size2D();
 	const bool bFalling = Character->GetCharacterMovement()->IsFalling();
 	const bool bCombat = Stance->GetStance() == EVesnaStance::Combat;
@@ -660,7 +677,13 @@ void UVesnaAnimInstance::UpdateTargets(float DeltaSeconds)
 	}
 
 	Targets = VesnaGait::Evaluate(State);
+	OnGround(DeltaSeconds);
+}
 
+void UVesnaAnimInstance::OnGround(float DeltaSeconds)
+{
+	const ACharacter* Character = Cast<ACharacter>(GetOwningActor());
+	const bool bFalling = Character->GetCharacterMovement()->IsFalling();
 	// Terreno irregular: cada apoyo busca su suelo y la cadera baja con el más hundido
 	FootGround = FMath::FInterpTo(FootGround, bFalling ? 0.f : GroundOffset(Targets.Ankle), DeltaSeconds, 15.f);
 	CrutchGround = FMath::FInterpTo(CrutchGround, bFalling ? 0.f : GroundOffset(Targets.CrutchTip), DeltaSeconds, 15.f);

@@ -17,6 +17,7 @@
 #include "InputMappingContext.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Combat/CSHealthComponent.h"
 #include "Vesna/VesnaAnimInstance.h"
 #include "Vesna/VesnaBolt.h"
 #include "Vesna/VesnaSword.h"
@@ -124,6 +125,7 @@ void UVesnaStanceComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	PlaceWeapons();
 	PlaceBolt();
 	TraceBlade();
+	UpdateHurt(DeltaTime);
 	UpdateCombat(DeltaTime);
 	UpdatePosture(DeltaTime);
 	// Hasta que no recupera la muleta no puede correr
@@ -283,7 +285,7 @@ void UVesnaStanceComponent::PlaceBolt()
 
 void UVesnaStanceComponent::PressCrouch()
 {
-	if (Combat.IsBusy() || bLocked)
+	if (Combat.IsBusy() || bLocked || IsHurt())
 	{
 		return;
 	}
@@ -361,7 +363,7 @@ void UVesnaStanceComponent::UpdatePosture(float DeltaTime)
 
 void UVesnaStanceComponent::PressAttack()
 {
-	if (Stance == EVesnaStance::Combat && !bLocked)
+	if (Stance == EVesnaStance::Combat && !bLocked && !IsHurt())
 	{
 		Combat.PressAttack();
 	}
@@ -391,9 +393,83 @@ void UVesnaStanceComponent::UpdateCombat(float DeltaTime)
 	if (bAiming != bFacingCamera)
 	{
 		bFacingCamera = bAiming;
+		ApplyFacing();
+	}
+}
+
+void UVesnaStanceComponent::ApplyFacing()
+{
+	if (const ACharacter* Character = Cast<ACharacter>(GetOwner()))
+	{
 		UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
-		Movement->bOrientRotationToMovement = !bAiming;
-		Movement->bUseControllerDesiredRotation = bAiming;
+		Movement->bOrientRotationToMovement = !bFacingCamera && !IsHurt();
+		Movement->bUseControllerDesiredRotation = bFacingCamera && !IsHurt();
+	}
+}
+
+void UVesnaStanceComponent::WatchHealth(UCSHealthComponent* Health)
+{
+	if (Health && Watched.Get() != Health)
+	{
+		Watched = Health;
+		Health->OnDamaged.AddUObject(this, &UVesnaStanceComponent::HandleDamaged);
+		Health->OnDied.AddUObject(this, &UVesnaStanceComponent::HandleDied);
+	}
+}
+
+void UVesnaStanceComponent::HandleDied(const FVector& Direction)
+{
+	RestoreIn = 3.f;
+}
+
+void UVesnaStanceComponent::Flinch(const FVector& Direction)
+{
+	ACharacter* Character = Cast<ACharacter>(GetOwner());
+	if (!Character)
+	{
+		return;
+	}
+	const FVector Push = Direction.GetSafeNormal2D(UE_SMALL_NUMBER, -Character->GetActorForwardVector());
+	const FVector Local = Character->GetMesh()->GetComponentTransform().InverseTransformVectorNoScale(Push).GetSafeNormal2D();
+	Hurt.Push = FVector2D(Local.X, Local.Y);
+	Hurt.Time = 0.f;
+
+	const FVesnaAttackState& State = Combat.GetState();
+	if (State.Attack == EVesnaAttack::Reload && State.Cut < 0.f && BoltProp && Look == EVesnaLook::Merchant
+		&& State.Time >= VesnaGait::ReloadBoltTaken && State.Time < VesnaGait::ReloadBoltSet)
+	{
+		AVesnaBolt::Drop(*Character, BoltMesh.LoadSynchronous(), BoltProp->GetComponentTransform(), Push * 90.f);
+		BoltProp->SetVisibility(false);
+	}
+	Combat.Stun(VesnaGait::HurtTime);
+	bCrouchHeld = false;
+	// Se para en seco: así el pie y la contera se quedan donde están
+	if (Character->GetCharacterMovement()->IsMovingOnGround())
+	{
+		Character->GetCharacterMovement()->StopMovementImmediately();
+	}
+	ApplyFacing();
+	ApplySpeed();
+}
+
+void UVesnaStanceComponent::UpdateHurt(float DeltaTime)
+{
+	if (RestoreIn >= 0.f)
+	{
+		RestoreIn -= DeltaTime;
+		if (RestoreIn < 0.f && Watched.IsValid())
+		{
+			Watched->Restore();
+		}
+	}
+	if (IsHurt())
+	{
+		Hurt.Time += DeltaTime;
+		if (Hurt.Time >= VesnaGait::HurtTime)
+		{
+			Hurt.Time = -1.f;
+			ApplyFacing();
+		}
 	}
 }
 
@@ -545,7 +621,7 @@ void UVesnaStanceComponent::SetWantsToRun(bool bNewWantsToRun)
 
 float UVesnaStanceComponent::GetTargetSpeed() const
 {
-	if (Combat.IsBusy() || Posture == EVesnaPosture::Kneeling)
+	if (Combat.IsBusy() || IsHurt() || Posture == EVesnaPosture::Kneeling)
 	{
 		return 0.f;
 	}

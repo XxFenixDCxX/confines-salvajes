@@ -31,13 +31,14 @@
 - **Estado (2026-12-04)**: todas las animaciones (muleta: reposo, andar, correr; arma: reposo, andar) **aprobadas por el usuario**.
 - **Modelo nuevo de Vesna** (Quaternius CC0, dos aspectos: huertos y mercader) importado en `/Game/Vesna/Modelo` y animándose en el juego, **aprobado**, igual que el ajuste del codo al correr. Gesto de sacar/guardar espada y ballesta **aprobado** como está (2026-12-05). Mejoras del gesto **aprobadas** (2026-12-05): brazo derecho, vaina abierta por un canto y muleta apoyada en el cambio de mano. También **aprobada** la muleta telescópica (2026-12-05). Teclas `1`, `2` y `Q` probadas a mano por el usuario, todo bien (2026-12-05). **Ataque y disparo** (espada: tajo, revés, estocada; ballesta: apuntar, disparo y recarga) **aprobados** en vídeo (2026-12-05). **Agacharse y rodilla a tierra** (con muleta, espada y ballesta; de rodillas apunta a dos manos) **aprobados** en vídeo (2026-12-05); **Trepar** (`Espacio` ante un borde de 45–205 cm de un actor con la etiqueta `Trepable`) **aprobado** en vídeo (2026-12-05); aún sin bordes marcados en los niveles. El usuario lo probó en el editor con bordes de prueba: todo perfecto (2026-12-05); mando sin probar. Reflejado en el dashboard con vistas previas `.webp`. Mecánicas básicas del personaje terminadas. Leer `design/vesna-modelo-y-animacion.md`.
 - Los assets de Mixamo se borraron (2026-12-04). El trabajo de Vesna se subió y pasó a `main` desde `prototipo-inicial` (2026-12-05).
-- Tests: `Automation RunTests ConfinesSalvajes` (`Vesna.Stance`, `Vesna.Marcha`, `Vesna.Ataque`, `Vesna.Trepar`, `Vesna.Vida`, `Vesna.Impacto` y `Vesna.Virote`; agacharse va dentro de las dos primeras).
+- Tests: `Automation RunTests ConfinesSalvajes` (`Vesna.Stance`, `Vesna.Marcha`, `Vesna.Ataque`, `Vesna.Trepar`, `Vesna.Vida`, `Vesna.Impacto`, `Vesna.Virote` y `Vesna.Golpe`; agacharse va dentro de las dos primeras).
 
 ## Etapa actual: primer encuentro en Hondoval
 - Orden: vida y daño → el Hurgador → Hondoval en bloques. Leer `design/encuentro-hondoval.md`.
 - **Aprobado** (2026-12-05): diseño de vida y daño; salud (`Combat/CSHealthComponent`), blanco de pruebas y nivel `/Game/Pruebas/Lvl_Pruebas` (`Tools/crear_nivel_pruebas.py`); la espada hace daño y rebota al chocar.
 - **Aprobado en vídeo** (2026-12-05): el virote hace 35 de daño y se queda clavado moviéndose con lo que alcanza.
-- Siguiente: Vesna recibe daño; después, cae.
+- **Aprobado en vídeo** (2026-12-05): Vesna recibe daño (vida 100, invulnerable 0,8 s, se encoge al lado contrario sin mover los apoyos, corta tajo, apuntar y recargar, inmune trepando), barra de vida provisional y poste que golpea en `Lvl_Pruebas`.
+- Siguiente: Vesna cae.
 
 ## Unreal MCP
 - Plugins `ModelContextProtocol` y `AllToolsets` activados; `.mcp.json` generado por el editor (`http://127.0.0.1:8000/mcp`). El editor tiene que estar abierto antes de iniciar la sesión de Claude Code. El servidor **no arranca solo** (`bAutoStartServer` es `false` por defecto): abrir el editor con `-ModelContextProtocolStartServer` o ejecutar `ModelContextProtocol.StartServer` en su consola. Comprobado el 2026-12-04.

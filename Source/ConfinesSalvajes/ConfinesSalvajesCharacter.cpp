@@ -12,6 +12,8 @@
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
 #include "ConfinesSalvajes.h"
+#include "Combat/CSHealthBarComponent.h"
+#include "Combat/CSHealthComponent.h"
 #include "Vesna/VesnaClimbComponent.h"
 #include "Vesna/VesnaStanceComponent.h"
 
@@ -52,6 +54,9 @@ AConfinesSalvajesCharacter::AConfinesSalvajesCharacter()
 	// Vesna: la velocidad real la decide el modo actual
 	StanceComponent = CreateDefaultSubobject<UVesnaStanceComponent>(TEXT("StanceComponent"));
 	ClimbComponent = CreateDefaultSubobject<UVesnaClimbComponent>(TEXT("ClimbComponent"));
+	HealthComponent = CreateDefaultSubobject<UCSHealthComponent>(TEXT("HealthComponent"));
+	HealthComponent->GraceTime = 0.8f;
+	HealthBarComponent = CreateDefaultSubobject<UCSHealthBarComponent>(TEXT("HealthBarComponent"));
 
 	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character) 
 	// are set in the derived blueprint asset named ThirdPersonCharacter (to avoid direct content references in C++)
@@ -107,16 +112,22 @@ void AConfinesSalvajesCharacter::Look(const FInputActionValue& Value)
 	DoLook(LookAxisVector.X, LookAxisVector.Y);
 }
 
+void AConfinesSalvajesCharacter::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	StanceComponent->WatchHealth(HealthComponent);
+}
+
 bool AConfinesSalvajesCharacter::CanJumpInternal_Implementation() const
 {
-	return !ClimbComponent->IsBusy() && !StanceComponent->GetCombat().IsBusy() && StanceComponent->GetPosture() == EVesnaPosture::Standing
+	return !StanceComponent->IsHurt() && !ClimbComponent->IsBusy() && !StanceComponent->GetCombat().IsBusy() && StanceComponent->GetPosture() == EVesnaPosture::Standing
 		&& Super::CanJumpInternal_Implementation();
 }
 
 void AConfinesSalvajesCharacter::DoMove(float Right, float Forward)
 {
 	// Mientras golpea o recarga no se mueve; apuntando solo avanza, hacia donde apunta
-	if (StanceComponent->GetCombat().IsBusy() || ClimbComponent->IsBusy())
+	if (StanceComponent->GetCombat().IsBusy() || StanceComponent->IsHurt() || ClimbComponent->IsBusy())
 	{
 		return;
 	}

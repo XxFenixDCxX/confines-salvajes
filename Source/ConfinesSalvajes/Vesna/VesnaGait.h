@@ -55,8 +55,21 @@ struct FVesnaAttackState
 	float AimPitch = 0.f;
 	/** La ballesta tiene virote y la cuerda tensada */
 	bool bLoaded = true;
+	/** La cuerda quedó en la nuez pero falta el virote: un golpe cortó la recarga */
+	bool bCocked = false;
+	/** Segundos desde que un golpe cortó la recarga en el instante Time; negativo si no */
+	float Cut = -1.f;
 	/** Segundos desde que la hoja chocó con algo en el instante Time; negativo si no ha chocado */
 	float Rebound = -1.f;
+};
+
+/** Golpe que está encajando */
+struct FVesnaHurt
+{
+	/** Segundos desde que lo recibió; negativo si no está encajando ninguno */
+	float Time = -1.f;
+	/** Hacia dónde la empuja, en el espacio de la malla (X: su izquierda, Y: delante) */
+	FVector2D Push = FVector2D(0.f, -1.f);
 };
 
 /** Entrada del cálculo */
@@ -79,6 +92,8 @@ struct FVesnaGaitState
 	/** 0 = en el suelo, 1 = en el aire */
 	float Air = 0.f;
 	FVesnaAttackState Attack;
+	/** Mientras encaja un golpe la marcha de debajo está congelada: el pie y la contera no se mueven solos */
+	FVesnaHurt Hurt;
 	/** Reloj para la respiración y los cambios de peso (s) */
 	float Time = 0.f;
 
@@ -240,6 +255,20 @@ namespace VesnaGait
 	constexpr float ReloadBoltTaken = 0.88f;
 	constexpr float ReloadBoltSet = 1.25f;
 	constexpr float ReloadReturn = 1.3f;
+	/** Con la cuerda ya en la nuez, la recarga repetida empieza aquí: solo falta el virote */
+	constexpr float ReloadCockedFrom = 0.55f;
+	/** Lo que tarda en soltar la recarga al recibir un golpe (s) */
+	constexpr float ReloadCutTime = 0.3f;
+
+	/** Golpe recibido (s): lo que tarda en encogerse, desde cuándo se rehace y lo que dura entero */
+	constexpr float HurtIn = 0.1f;
+	constexpr float HurtOut = 0.22f;
+	constexpr float HurtTime = 0.7f;
+	/** Al rehacerse, primero recoloca el pie (con el peso en la muleta) y después la contera */
+	constexpr float HurtFootFrom = 0.3f;
+	constexpr float HurtFootTo = 0.47f;
+	constexpr float HurtTipFrom = 0.49f;
+	constexpr float HurtTipTo = 0.68f;
 
 	/** Gancho del cinturón donde engancha la cuerda, en la pose de referencia (Tools/adaptar_vesna.py) */
 	inline const FVector BeltHook(-8.1f, 20.1f, 105.1f);

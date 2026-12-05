@@ -24,6 +24,9 @@ public:
 
 	static AVesnaBolt* Shoot(AActor& Shooter, UStaticMesh* Mesh, const FVector& From, const FVector& Velocity, float Damage);
 
+	/** Uno que se le cae de los dedos: cae por su peso y queda tumbado donde dé, sin hacer daño */
+	static AVesnaBolt* Drop(AActor& From, UStaticMesh* Mesh, const FTransform& At, const FVector& Velocity);
+
 	virtual void Tick(float DeltaSeconds) override;
 
 	bool IsStuck() const { return Velocity.IsZero(); }
@@ -47,4 +50,5 @@ private:
 	float Damage = 0.f;
 	/** Hasta el primer fotograma de vuelo mira también por detrás: a quemarropa sale ya dentro del blanco */
 	bool bLeaving = true;
+	bool bLoose = false;
 };

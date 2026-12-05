@@ -196,14 +196,19 @@ namespace VesnaGait
 		 *  Recarga a una mano: la muleta aguanta sola en la axila. Engancha la cuerda en el gancho del cinturón,
 		 *  empuja la ballesta hacia abajo hasta la nuez, la sube y la izquierda pone un virote de la correa
 		 */
-		void ApplyReload(float Time, FVesnaTargets& Out)
+		void ApplyReload(const FVesnaAttackState& State, FVesnaTargets& Out)
 		{
-			const float Drawn = Ease(ReloadHooked, ReloadDrawn, Time);
+			const float Time = State.Time;
+			// Repitiendo con la cuerda ya en la nuez, va directa a ponerse la ballesta delante
+			const float Drawn = State.bCocked ? 1.f : Ease(ReloadHooked, ReloadDrawn, Time);
+			// Un golpe la suelta desde donde iba
+			const float Kept = State.Cut < 0.f ? 1.f : 1.f - Ease(0.f, ReloadCutTime, State.Cut);
 			// Arco abajo y la cureña contra el vientre
 			const FQuat Span = HandOnBar(FVector(0.f, -0.97f, -0.24f), FVector(0.f, 0.24f, -0.97f), true);
 			// Delante del pecho, apuntando algo a su izquierda, para ponerle el virote
 			const FQuat Hold = HandOnBar(FVector(-0.2f, -0.1f, 0.97f), FVector(0.55f, 0.81f, 0.2f), true);
-			const float Lift = Ease(ReloadDrawn + 0.03f, 0.98f, Time);
+			const float Lift = State.bCocked ? 1.f : Ease(ReloadDrawn + 0.03f, 0.98f, Time);
+			const float From = State.bCocked ? ReloadCockedFrom : 0.f;
 
 			Out.AttackGrip = FMath::Lerp(BeltHook - Span.RotateVector(StringNock(Drawn)), FVector(-13.f, 28.f, 122.f), Lift);
 			// Al subirla la separa del cuerpo para que el arco no lo cruce
@@ -211,7 +216,7 @@ namespace VesnaGait
 			Out.AttackRotation = FQuat::Slerp(Span, Hold, Lift);
 			Out.AttackPole = FMath::Lerp(FVector(-1.f, 0.2f, 0.15f), FVector(-0.8f, -0.6f, -0.2f), Lift).GetSafeNormal();
 			Out.bAttackOnPelvis = true;
-			Out.AttackWeight = Ease(0.f, ReloadHooked - 0.06f, Time) * (1.f - Ease(ReloadReturn, 1.6f, Time));
+			Out.AttackWeight = Ease(From, From + ReloadHooked - 0.06f, Time) * (1.f - Ease(ReloadReturn, 1.6f, Time)) * Kept;
 
 			const float Body = Out.AttackWeight;
 			Out.SpineYaw += 9.f * Body;
@@ -220,23 +225,35 @@ namespace VesnaGait
 			Out.HeadYaw *= 1.f - Body;
 			Out.PelvisOffset.Z -= 1.5f * Body;
 
-			Out.LeftOff = Ease(0.55f, ReloadBoltTaken - 0.02f, Time) * (1.f - Ease(ReloadReturn, 1.58f, Time));
+			Out.LeftOff = Ease(0.55f, ReloadBoltTaken - 0.02f, Time) * (1.f - Ease(ReloadReturn, 1.58f, Time)) * Kept;
 			Out.LeftToBow = Ease(0.97f, ReloadBoltSet - 0.04f, Time);
 			Out.StringDraw = Drawn;
 			Out.Bolt = Time < ReloadBoltTaken ? EVesnaBolt::None : (Time < ReloadBoltSet ? EVesnaBolt::InHand : EVesnaBolt::OnBow);
+			if (State.Cut >= 0.f)
+			{
+				// El que llevaba en los dedos se le cae; la cuerda a medio tensar se escapa del gancho
+				if (Out.Bolt == EVesnaBolt::InHand)
+				{
+					Out.Bolt = EVesnaBolt::None;
+				}
+				if (!State.bCocked && Time < ReloadDrawn)
+				{
+					Out.StringDraw = Drawn * (1.f - Ease(0.f, 0.08f, State.Cut));
+				}
+			}
 		}
 	}
 
 	void ApplyAttack(const FVesnaAttackState& State, EVesnaWeapon Weapon, FVesnaTargets& Out)
 	{
-		Out.StringDraw = State.bLoaded ? 1.f : 0.f;
+		Out.StringDraw = State.bLoaded || State.bCocked ? 1.f : 0.f;
 		Out.Bolt = State.bLoaded ? EVesnaBolt::OnBow : EVesnaBolt::None;
 		if (Weapon == EVesnaWeapon::Crossbow)
 		{
 			ApplyAim(State, Out);
 			if (State.Attack == EVesnaAttack::Reload)
 			{
-				ApplyReload(State.Time, Out);
+				ApplyReload(State, Out);
 			}
 			return;
 		}

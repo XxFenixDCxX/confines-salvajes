@@ -53,6 +53,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Vida")
 	void Restore() { Health.Reset(); }
 
+	/** Mientras esté inmune, los golpes no le hacen nada */
+	void SetImmune(bool bNewImmune) { bImmune = bNewImmune; }
+
 	FOnCSDamaged OnDamaged;
 	FOnCSDied OnDied;
 
@@ -71,6 +74,7 @@ private:
 	void HandleAnyDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType, AController* InstigatedBy, AActor* DamageCauser);
 
 	FCSHealth Health;
+	bool bImmune = false;
 	/** De dónde venía el golpe que se está recibiendo: el aviso con dirección llega antes que el general */
 	FVector Incoming = FVector::ZeroVector;
 };

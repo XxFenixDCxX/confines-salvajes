@@ -32,6 +32,21 @@ void FVesnaCombat::Start(EVesnaAttack Attack)
 	State.Attack = Attack;
 	State.Time = 0.f;
 	State.Rebound = -1.f;
+	State.Cut = -1.f;
+}
+
+void FVesnaCombat::Stun(float Seconds)
+{
+	StunnedFor = Seconds;
+	bPending = bQueuedSlash = bQueuedBackhand = bQueuedShot = false;
+	if (VesnaGait::BladeWindow(State.Attack).Y > 0.f)
+	{
+		Impact(State.Time);
+	}
+	else if (State.Attack == EVesnaAttack::Reload && State.Cut < 0.f)
+	{
+		State.Cut = 0.f;
+	}
 }
 
 void FVesnaCombat::Impact(float ContactTime)
@@ -49,8 +64,24 @@ bool FVesnaCombat::Update(float DeltaSeconds, bool bReady, EVesnaWeapon Weapon)
 {
 	const bool bCrossbow = Weapon == EVesnaWeapon::Crossbow;
 	bool bFire = false;
+	StunnedFor = FMath::Max(StunnedFor - DeltaSeconds, 0.f);
+	if (StunnedFor > 0.f)
+	{
+		bPending = bQueuedSlash = bQueuedBackhand = bQueuedShot = false;
+	}
 
-	if (State.Rebound >= 0.f)
+	if (State.Cut >= 0.f)
+	{
+		State.Cut += DeltaSeconds;
+		if (State.Cut >= VesnaGait::ReloadCutTime)
+		{
+			bOwesReload = !State.bLoaded;
+			// Si ya había llegado a la nuez, la cuerda ahí se queda
+			State.bCocked |= bOwesReload && State.Time >= VesnaGait::ReloadDrawn;
+			Start(EVesnaAttack::None);
+		}
+	}
+	else if (State.Rebound >= 0.f)
 	{
 		// El golpe no avanza: no encadena ni guarda toques hasta volver a la guardia
 		State.Rebound += DeltaSeconds;
@@ -73,7 +104,8 @@ bool FVesnaCombat::Update(float DeltaSeconds, bool bReady, EVesnaWeapon Weapon)
 		{
 			if (State.Attack == EVesnaAttack::Shot)
 			{
-				Start(EVesnaAttack::Reload);
+				bOwesReload = StunnedFor > 0.f;
+				Start(bOwesReload ? EVesnaAttack::None : EVesnaAttack::Reload);
 			}
 			else
 			{
@@ -85,18 +117,28 @@ bool FVesnaCombat::Update(float DeltaSeconds, bool bReady, EVesnaWeapon Weapon)
 			}
 		}
 	}
-	if (State.Attack == EVesnaAttack::Reload && State.Time >= VesnaGait::ReloadBoltSet)
+	if (State.Attack == EVesnaAttack::Reload && State.Cut < 0.f && State.Time >= VesnaGait::ReloadBoltSet)
 	{
 		State.bLoaded = true;
 	}
+	if (State.bLoaded)
+	{
+		State.bCocked = false;
+	}
+	if (bOwesReload && bReady && bCrossbow && StunnedFor <= 0.f && State.Attack == EVesnaAttack::None)
+	{
+		bOwesReload = false;
+		Start(EVesnaAttack::Reload);
+		State.Time = State.bCocked ? VesnaGait::ReloadCockedFrom : 0.f;
+	}
 
 	// Apuntar: se mantiene durante el disparo y vuelve al final de la recarga
-	const bool bCanAim = bReady && bCrossbow && bAimHeld
+	const bool bCanAim = bReady && bCrossbow && bAimHeld && StunnedFor <= 0.f && !bOwesReload
 		&& (State.Attack != EVesnaAttack::Reload || State.Time >= VesnaGait::ReloadReturn);
-	State.Aim = FMath::FInterpConstantTo(State.Aim, bCanAim || State.Attack == EVesnaAttack::Shot ? 1.f : 0.f,
+	State.Aim = FMath::FInterpConstantTo(State.Aim, bCanAim || (State.Attack == EVesnaAttack::Shot && StunnedFor <= 0.f) ? 1.f : 0.f,
 		DeltaSeconds, 1.f / VesnaGait::AimTime);
 
-	if (!bReady)
+	if (!bReady || StunnedFor > 0.f)
 	{
 		bPending = bQueuedSlash = bQueuedShot = bQueuedBackhand = false;
 		return bFire;

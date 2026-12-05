@@ -21,7 +21,7 @@ reaparece en el último punto de control.
 | Salud común, blanco de pruebas y `Lvl_Pruebas` | Hecho y **aprobado** (2026-12-05) |
 | Impacto de la espada con rebote | Hecho y **aprobado en vídeo** (2026-12-05) |
 | Virote: daño y quedarse clavado en cuerpos | Hecho y **aprobado en vídeo** (2026-12-05) |
-| Vesna recibe daño (se encoge hacia el lado contrario, corta apuntar y recargar, no trepando) | Pendiente |
+| Vesna recibe daño (se encoge hacia el lado contrario, corta apuntar y recargar, no trepando) | Hecho y **aprobado en vídeo** (2026-12-05) |
 | Vesna cae: le falla el apoyo, suelta el arma, la muleta vuelca sobre la contera | Pendiente |
 
 ### Cómo funciona lo hecho
@@ -40,6 +40,23 @@ reaparece en el último punto de control.
 - Nivel: `/Game/Pruebas/Lvl_Pruebas`, creado con `Tools/crear_nivel_pruebas.py`.
 - Captura: `-VesnaShots -VesnaGolpe` en ese nivel; cámara con `-VesnaCerca`,
   `-VesnaFrente` o `-VesnaIzquierda`. Vídeos locales: `Saved/vesna-golpe*.mp4`.
+
+### Vesna recibe daño
+- Vida 100 en el personaje (`UCSHealthComponent`, `GraceTime` 0,8 s).
+- La reacción dura 0,7 s: se para en seco y no anda, salta, trepa, ataca ni se agacha. Pie y
+  contera no se mueven mientras aguanta; después los recoloca de uno en uno, por el aire.
+  Agachada o de rodillas reacciona sin levantarse. En el aire baja primero el apoyo.
+- Corta el tajo (rebota), el apuntar y la recarga. Si el virote no estaba puesto, la repite;
+  si la cuerda ya estaba enganchada, solo coloca el virote. El que tenía en los dedos cae.
+- Inmune durante toda la trepada, desde que se arrima al borde hasta que se pone en pie.
+- `Combat/CSHealthBarComponent`: barra provisional abajo a la izquierda; aparece al recibir
+  daño y se desvanece a los 3 s. El HUD se mejorará más adelante.
+- `Combat/CSStrikingPost`: poste de pruebas que arma el brazo 0,9 s (en rojo), barre, quita
+  20 y se detiene en el cuerpo. Está en `Lvl_Pruebas`. De rodillas, le da en la cabeza.
+- Provisional hasta que esté la caída: al llegar a 0 se recupera sola a los 3 s.
+- Test `Vesna.Golpe`. Captura: `-VesnaShots -VesnaDano` (`-VesnaCerca`, `-VesnaCenital`,
+  `-VesnaDelante`). Vídeo local: `Saved/vesna-dano.mp4`.
+- Sin probar: golpe saltando o a medio sacar el arma, espada y virote contra el poste, mando.
 
 ### Conocido, sin corregir
 - El revés solo sale si el tajo no choca: al rebotar se corta el combo.

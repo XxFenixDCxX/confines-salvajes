@@ -12,6 +12,8 @@ class UCameraComponent;
 class UInputAction;
 class UVesnaStanceComponent;
 class UVesnaClimbComponent;
+class UCSHealthComponent;
+class UCSHealthBarComponent;
 struct FInputActionValue;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
@@ -40,6 +42,13 @@ class AConfinesSalvajesCharacter : public ACharacter
 	/** Vesna: trepar a los bordes marcados */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
 	UVesnaClimbComponent* ClimbComponent;
+
+	/** Vesna: su vida y la barra que la enseña al recibir daño */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	UCSHealthComponent* HealthComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	UCSHealthBarComponent* HealthBarComponent;
 	
 protected:
 
@@ -70,6 +79,8 @@ protected:
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
 protected:
+
+	virtual void PostInitializeComponents() override;
 
 	/** Golpeando o recargando tampoco salta */
 	virtual bool CanJumpInternal_Implementation() const override;

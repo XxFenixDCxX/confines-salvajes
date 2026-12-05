@@ -53,11 +53,46 @@ AVesnaBolt* AVesnaBolt::Shoot(AActor& Shooter, UStaticMesh* Mesh, const FVector&
 	return Bolt;
 }
 
+AVesnaBolt* AVesnaBolt::Drop(AActor& From, UStaticMesh* Mesh, const FTransform& At, const FVector& Velocity)
+{
+	AVesnaBolt* Bolt = Shoot(From, Mesh, At.GetLocation(), Velocity, 0.f);
+	if (Bolt)
+	{
+		Bolt->SetActorRotation(At.GetRotation());
+		Bolt->bLoose = true;
+	}
+	return Bolt;
+}
+
 void AVesnaBolt::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (IsStuck())
 	{
+		return;
+	}
+	if (bLoose)
+	{
+		Velocity.Z += GetWorld()->GetGravityZ() * DeltaSeconds;
+		// Por el aire se va poniendo plano
+		const FVector Pointing = GetActorQuat().RotateVector(-FVector::XAxisVector);
+		const FQuat Flat = Facing(FVector(Pointing.X, Pointing.Y, 0.f).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector));
+		const FQuat Turned = FMath::QInterpConstantTo(GetActorQuat(), Flat, DeltaSeconds, 5.f);
+		const FVector Middle = GetActorLocation() + GetActorQuat().RotateVector(-FVector::XAxisVector) * (Length * 0.5f);
+		const FVector Next = Middle + Velocity * DeltaSeconds;
+		FHitResult Floor;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(VesnaDropped), false, this);
+		Params.AddIgnoredActor(GetOwner());
+		const FVector Along = Turned.RotateVector(-FVector::XAxisVector) * (Length * 0.5f);
+		if (GetWorld()->LineTraceSingleByChannel(Floor, Middle, Next - FVector(0.f, 0.f, Vanes + FMath::Abs(Along.Z)), ECC_Visibility, Params)
+			&& Floor.ImpactNormal.Z > 0.5f)
+		{
+			const FVector Level = Facing(FVector(Along.X, Along.Y, 0.f).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector)).RotateVector(-FVector::XAxisVector);
+			SetActorLocationAndRotation(FVector(Next.X, Next.Y, Floor.ImpactPoint.Z + Vanes) - Level * (Length * 0.5f), Facing(Level));
+			Velocity = FVector::ZeroVector;
+			return;
+		}
+		SetActorLocationAndRotation(Next - Along, Turned);
 		return;
 	}
 

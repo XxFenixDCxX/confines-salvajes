@@ -51,6 +51,9 @@ protected:
 
 private:
 
+	/** Ajusta los objetivos al suelo que hay bajo cada apoyo */
+	void OnGround(float DeltaSeconds);
+
 	/** Altura del suelo bajo un punto del componente, relativa a los pies de la cápsula */
 	float GroundOffset(const FVector& ComponentPoint) const;
 

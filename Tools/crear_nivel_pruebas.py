@@ -1,4 +1,4 @@
-# Crea (o rehace) /Game/Pruebas/Lvl_Pruebas: suelo, luz, salida, blancos de pruebas y un muro.
+# Crea (o rehace) /Game/Pruebas/Lvl_Pruebas: suelo, luz, salida, blancos de pruebas, un muro y un poste que golpea.
 # No toca ningún otro nivel. Uso:
 #   UnrealEditor-Cmd <ruta>/ConfinesSalvajes.uproject -run=pythonscript
 #     -script=<ruta>/Tools/crear_nivel_pruebas.py -unattended -nullrhi
@@ -47,6 +47,9 @@ block('Muro', (150, 920, 110), (300, 40, 220), 'MI_PrototypeGrid_TopDark')
 dummy = unreal.load_class(None, '/Script/ConfinesSalvajes.CSTrainingDummy')
 spawn(dummy, (250, 0, 0), label='Blanco')
 spawn(dummy, (700, -250, 0), label='BlancoLejos')
+# de cara a la salida; avisa y barre a quien se ponga delante
+post = unreal.load_class(None, '/Script/ConfinesSalvajes.CSStrikingPost')
+spawn(post, (150, -650, 0), yaw=90.0, label='PosteQueGolpea')
 spawn(unreal.PlayerStart, (0, 0, 100), label='Salida')
 sun = spawn(unreal.DirectionalLight, (0, 0, 800), yaw=35.0, pitch=-48.0, label='Sol')
 sun.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)

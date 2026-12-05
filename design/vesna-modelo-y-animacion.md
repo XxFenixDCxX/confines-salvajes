@@ -151,6 +151,14 @@ Al final recoge la muleta con el gesto de rodilla a tierra y se pone en pie.
   Vídeo local: `Saved/vesna-trepar.mp4`.
 - Todavía no hay bordes marcados en ningún nivel. Sin probar: el mando.
 
+### Recibir daño
+**Aprobado en vídeo** (2026-12-05). Reacción por código encima de la postura que tuviera, con
+los apoyos quietos; detalle en `design/encuentro-hondoval.md`.
+
+- `VesnaGait` (`Struck`, `ApplyHurt`): aguanta la postura base y se encoge hacia el lado
+  contrario al golpe; con espada, la hoja se abre hacia fuera para que la cabeza no caiga sobre ella.
+- `VesnaAttack` (`ApplyReload`) y `VesnaCombat` (`Stun`): recarga cortada y repetida.
+
 ### Dashboard (`docs/`)
 Dejar reflejado todo lo hecho y añadir vistas previas de cómo se va viendo. Ojo:
 `.mp4`, `.png` y `.jpg` van por Git LFS (`.gitattributes`) y GitHub Pages no sirve
