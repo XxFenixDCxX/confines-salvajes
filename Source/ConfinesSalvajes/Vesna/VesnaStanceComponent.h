@@ -101,6 +101,11 @@ public:
 	/** Vuelve a estar como al empezar: en pie, con la muleta, las armas a la espalda y la ballesta cargada */
 	void Revive();
 
+	bool IsLocked() const { return bLocked; }
+
+	/** Enseña la pierna desnuda en vez de la bota puesta */
+	void SetBarefoot(bool bNewBarefoot) { bBarefoot = bNewBarefoot; UpdateProps(); }
+
 	/** Trepando no atiende a los botones de armas, atacar, agacharse ni correr */
 	void SetLocked(bool bNewLocked) { bLocked = bNewLocked; bCrouchHeld = false; }
 
@@ -248,6 +253,16 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Vesna|Cuerpo")
 	TArray<TSoftObjectPtr<USkeletalMesh>> MerchantParts;
 
+	/** La bota puesta y la pierna desnuda, que siguen la pose del cuerpo, y la bota suelta */
+	UPROPERTY(EditAnywhere, Category = "Vesna|Cuerpo")
+	TSoftObjectPtr<USkeletalMesh> BootMesh;
+
+	UPROPERTY(EditAnywhere, Category = "Vesna|Cuerpo")
+	TSoftObjectPtr<USkeletalMesh> BareFootMesh;
+
+	UPROPERTY(EditAnywhere, Category = "Vesna|Cuerpo")
+	TSoftObjectPtr<UStaticMesh> LooseBootMesh;
+
 	/** Hueso o socket de la mano donde se coloca el objeto */
 	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
 	FName HandSocket = TEXT("hand_r");
@@ -312,6 +327,7 @@ private:
 	void ShootBolt();
 	UStaticMeshComponent* CreateProp(const TSoftObjectPtr<UStaticMesh>& Mesh, const FTransform& Offset);
 
+	void PressBoot();
 	void DrawSword() { DrawWeapon(EVesnaWeapon::Sword); }
 	void DrawCrossbow() { DrawWeapon(EVesnaWeapon::Crossbow); }
 	void StartAiming() { SetWantsToAim(true); }
@@ -333,6 +349,7 @@ private:
 
 	bool bWantsToRun = false;
 	bool bLocked = false;
+	bool bBarefoot = false;
 	/** Cuánto falta para que suene la siguiente zancada, y a qué velocidad venía cayendo */
 	float StepNoiseIn = 0.f;
 	float FallSpeed = 0.f;
@@ -368,6 +385,15 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> StringProps;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USkeletalMeshComponent>> BootComponents;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USkeletalMeshComponent>> BareFootComponents;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> BootAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> CrouchAction;

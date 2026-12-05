@@ -11,6 +11,7 @@ class USpringArmComponent;
 class UCameraComponent;
 class UInputAction;
 class UVesnaStanceComponent;
+class UVesnaBootComponent;
 class UVesnaClimbComponent;
 class UCSHealthComponent;
 class UCSHealthBarComponent;
@@ -59,6 +60,10 @@ class AConfinesSalvajesCharacter : public ACharacter
 	/** Vesna: arrastrada por el Hurgador */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
 	UVesnaDragComponent* DragComponent;
+
+	/** La bota: quitársela y ponérsela */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	UVesnaBootComponent* BootComponent;
 	
 protected:
 

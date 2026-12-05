@@ -17,6 +17,8 @@
 #include "Vesna/VesnaClimb.h"
 #include "Vesna/VesnaClimbComponent.h"
 #include "Vesna/VesnaBolt.h"
+#include "Vesna/VesnaBoot.h"
+#include "Vesna/VesnaBootComponent.h"
 #include "Vesna/VesnaCombat.h"
 #include "Vesna/VesnaDrag.h"
 #include "Vesna/VesnaDragComponent.h"
@@ -1086,6 +1088,134 @@ bool FVesnaDragTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Y reaparece en el punto de control con la vida entera"), !Drag->IsSeized() && !Health->IsDead()
 		&& Health->GetHealth() == 100.f && Character->GetActorLocation().Equals(Fall->GetCheckpoint(), 1.f));
+
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVesnaBootTest, "ConfinesSalvajes.Vesna.Bota",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVesnaBootTest::RunTest(const FString& Parameters)
+{
+	constexpr float Step = 1.f / 60.f;
+	const FVesnaTargets Base = VesnaGait::Evaluate(FVesnaGaitState());
+
+	// Empieza y acaba de pie, como estaba
+	for (const float End : { 0.f, VesnaBoot::Total })
+	{
+		const FVesnaTargets Pose = VesnaBoot::Pose(Base, End);
+		TestTrue(FString::Printf(TEXT("En %.1f s está en pie"), End), Pose.PelvisPlaced < 0.01f && Pose.Ankle.Equals(Base.Ankle, 0.1f)
+			&& Pose.ClimbRight.Weight < 0.01f && Pose.ClimbLeft.Weight < 0.01f && Pose.CrutchTip.Equals(Base.CrutchTip, 0.5f));
+	}
+
+	// La bota que sale es la que llevaba: mismo sitio y mismo giro
+	{
+		const FTransform Worn = VesnaBoot::OnFoot(VesnaBoot::Pose(Base, VesnaBoot::Detach - 0.001f));
+		const FTransform Out = VesnaBoot::Boot(Base, VesnaBoot::Detach);
+		TestTrue(FString::Printf(TEXT("Sale desde el pie sin saltar (%.1f cm)"), FVector::Dist(Worn.GetLocation(), Out.GetLocation())),
+			Worn.GetLocation().Equals(Out.GetLocation(), 0.6f)
+			&& FMath::RadiansToDegrees(Worn.GetRotation().AngularDistance(Out.GetRotation())) < 5.f);
+	}
+
+	FVesnaTargets Last = VesnaBoot::Pose(Base, 0.f);
+	FTransform LastBoot = VesnaBoot::Boot(Base, VesnaBoot::Detach);
+	float Ankle = 0.f, Pelvis = 0.f, Right = 0.f, Left = 0.f, Boot = 0.f, Held = 0.f, Low = 100.f, Short = 87.f, Long = 87.f, Handover = 0.f;
+	for (float Time = Step; Time <= VesnaBoot::Total; Time += Step)
+	{
+		const FVesnaTargets Pose = VesnaBoot::Pose(Base, Time);
+		Ankle = FMath::Max(Ankle, FVector::Dist(Pose.Ankle, Last.Ankle));
+		Pelvis = FMath::Max(Pelvis, FVector::Dist(Pose.PelvisGoal, Last.PelvisGoal) * (Last.PelvisPlaced > 0.99f ? 1.f : 0.f));
+		if (Last.ClimbRight.Weight > 0.99f && Pose.ClimbRight.Weight > 0.99f)
+		{
+			Right = FMath::Max(Right, FVector::Dist(Pose.ClimbRight.Grip, Last.ClimbRight.Grip));
+			Left = FMath::Max(Left, FVector::Dist(Pose.ClimbLeft.Grip, Last.ClimbLeft.Grip));
+		}
+		// El extremo de arriba de la muleta: la mano, o donde quedó tumbada
+		const auto Top = [](const FVesnaTargets& T) { return T.CrutchLay > 0.5f ? T.LaidTop : T.ClimbRight.Grip; };
+		const auto Tip = [](const FVesnaTargets& T) { return T.CrutchLay > 0.5f ? T.LaidTip : T.CrutchTip; };
+		if (Pose.ClimbRight.Weight > 0.99f && Last.ClimbRight.Weight > 0.99f)
+		{
+			Handover = FMath::Max3(Handover, static_cast<float>(FVector::Dist(Top(Pose), Top(Last))), 0.f);
+			const float Stretch = FVector::Dist(Top(Pose), Tip(Pose));
+			Short = FMath::Min(Short, Stretch);
+			Long = FMath::Max(Long, Stretch);
+		}
+		if (Time >= VesnaBoot::Detach)
+		{
+			const FTransform At = VesnaBoot::Boot(Base, Time);
+			Boot = FMath::Max(Boot, FVector::Dist(At.GetLocation(), LastBoot.GetLocation()));
+			LastBoot = At;
+			for (const FVector& Corner : { FVector(0.f, -6.f, -7.4f), FVector(0.f, 23.f, -7.4f), FVector(0.f, 6.f, 45.f) })
+			{
+				Low = FMath::Min(Low, static_cast<float>(At.TransformPosition(Corner).Z));
+			}
+			if (Time <= VesnaBoot::Down)
+			{
+				// La lleva en la izquierda, cogida por la boca
+				Held = FMath::Max(Held, static_cast<float>(FVector::Dist(At.InverseTransformPosition(Pose.ClimbLeft.Grip), FVector(9.5f, 3.f, 33.f))));
+			}
+		}
+		const bool bPulling = Time >= VesnaBoot::Detach && Time < VesnaBoot::Pulled;
+		if (!bPulling && Pose.FootScale != 1.f)
+		{
+			AddError(FString::Printf(TEXT("El pie solo se recoge dentro de la bota (%.2f s)"), Time));
+		}
+		Last = Pose;
+	}
+	TestTrue(FString::Printf(TEXT("El pie no salta (%.1f cm)"), Ankle), Ankle < 3.f);
+	TestTrue(FString::Printf(TEXT("La cadera no salta (%.1f cm)"), Pelvis), Pelvis < 2.f);
+	TestTrue(FString::Printf(TEXT("Las manos no saltan (%.1f y %.1f cm)"), Right, Left), Right < 4.f && Left < 4.f);
+	TestTrue(FString::Printf(TEXT("La muleta no salta al soltarla ni al cogerla (%.1f cm)"), Handover), Handover < 4.f);
+	TestTrue(FString::Printf(TEXT("La muleta no cambia de largo más de lo que da (%.0f a %.0f cm)"), Short, Long), Short > 83.f && Long < 100.f);
+	TestTrue(FString::Printf(TEXT("La bota no salta (%.1f cm)"), Boot), Boot < 4.f);
+	TestTrue(FString::Printf(TEXT("La bota no atraviesa el suelo (%.1f cm)"), Low), Low > -1.f);
+	TestTrue(FString::Printf(TEXT("La mano no suelta la bota mientras la lleva (%.1f cm)"), Held), Held < 0.5f);
+	const FTransform Rest = VesnaBoot::Boot(Base, VesnaBoot::Total);
+	TestTrue(TEXT("Queda de pie en el suelo a su izquierda"), Rest.GetLocation().Equals(VesnaBoot::RestAt, 0.1f)
+		&& Rest.GetRotation().GetUpVector().Z > 0.999f);
+
+	// En un mundo: se la quita, queda con la piel al aire y la bota en el suelo; se la pone; de lejos no
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	ACharacter* Character = World->SpawnActor<ACharacter>(FVector(0.f, 0.f, 98.f), FRotator::ZeroRotator);
+	const auto Add = [Character](auto* Component)
+	{
+		Component->RegisterComponent();
+		return Component;
+	};
+	UVesnaStanceComponent* Stance = Add(NewObject<UVesnaStanceComponent>(Character));
+	UVesnaBootComponent* Changer = Add(NewObject<UVesnaBootComponent>(Character));
+	const auto Run = [Changer](float Seconds)
+	{
+		for (float Time = 0.f; Time < Seconds; Time += Step)
+		{
+			static_cast<UActorComponent*>(Changer)->TickComponent(Step, LEVELTICK_All, nullptr);
+		}
+	};
+	Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	Changer->Press();
+	TestTrue(TEXT("Al empezar queda sin atender a lo demás"), Changer->IsBusy() && Stance->IsLocked());
+	Run(VesnaBoot::Detach - 0.2f);
+	TestFalse(TEXT("Con la bota aún puesta no tiene piel al aire"), Character->ActorHasTag(ACSHurgador::BareSkinTag));
+	Run(VesnaBoot::Total);
+	TestTrue(TEXT("Descalza: en pie, libre, con la piel al aire"), Changer->IsBare() && !Changer->IsBusy() && !Stance->IsLocked()
+		&& Character->ActorHasTag(ACSHurgador::BareSkinTag));
+	const FVector Dropped = Changer->GetBootTransform().GetLocation();
+	Character->SetActorLocation(FVector(UVesnaBootComponent::PickupRange + 60.f, 0.f, 98.f));
+	Changer->Press();
+	TestFalse(TEXT("De lejos no se la pone"), Changer->IsBusy());
+	TestTrue(TEXT("La bota se queda donde la dejó"), Changer->GetBootTransform().GetLocation().Equals(Dropped, 0.1f));
+	Character->SetActorLocation(FVector(0.f, 0.f, 98.f));
+	Changer->Press();
+	Run(VesnaBoot::Total + 1.f);
+	TestTrue(TEXT("Calzada otra vez"), !Changer->IsBare() && !Changer->IsBusy() && !Character->ActorHasTag(ACSHurgador::BareSkinTag));
+	Changer->Press();
+	Run(VesnaBoot::Total);
+	Stance->Revive();
+	TestTrue(TEXT("Al reaparecer vuelve calzada"), !Changer->IsBare() && !Character->ActorHasTag(ACSHurgador::BareSkinTag));
 
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);

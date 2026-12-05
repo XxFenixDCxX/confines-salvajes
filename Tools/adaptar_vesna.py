@@ -242,6 +242,19 @@ arms.data = skin_mesh.data.copy()
 arms.name = 'Vesna_brazos'
 scene.collection.objects.link(arms)
 keep_groups(arms, lambda n: n.startswith(ARM), 0.35)
+# la pierna izquierda desnuda, de bajo la rodilla al pie: solo se ve cuando se descalza
+BARE_Z = 0.50
+bare = skin_mesh.copy()
+bare.data = skin_mesh.data.copy()
+bare.name = 'Vesna_pie'
+scene.collection.objects.link(bare)
+keep_groups(bare, lambda n: n in ('thigh_l', 'calf_l', 'calf_twist_01_l', 'foot_l', 'ball_l'))
+bm = bmesh.new()
+bm.from_mesh(bare.data)
+mw = bare.matrix_world
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if (mw @ v.co).x < 0 or (mw @ v.co).z > BARE_Z], context='VERTS')
+bm.to_mesh(bare.data)
+bm.free()
 keep_groups(skin_mesh, lambda n: n in ('Head', 'neck_01'))
 skin_mesh.name = 'Vesna_cabeza'
 
@@ -359,7 +372,7 @@ def material(name, colour, rough=0.85, metal=0.0):
 
 
 COLLECTIONS = {}
-for key in ('comun', 'huertos', 'mercader'):
+for key in ('comun', 'huertos', 'mercader', 'bota', 'pie'):
     COLLECTIONS[key] = bpy.data.collections.new(key)
     scene.collection.children.link(COLLECTIONS[key])
 
@@ -442,6 +455,65 @@ sleeve.data.materials.clear()
 sleeve.data.materials.append(material('V_' + TUNIC, TUNIC))
 for poly in sleeve.data.polygons:
     poly.material_index = 0
+
+# La bota izquierda y la pierna desnuda van en piezas aparte: el juego ensena una u otra
+def move_to(obj, key):
+    for c in list(obj.users_collection):
+        c.objects.unlink(obj)
+    COLLECTIONS[key].objects.link(obj)
+
+
+boot = find('Female_Ranger_Feet')
+move_to(boot, 'bota')
+move_to(bare, 'pie')
+
+
+def bare_cuff(z=0.452, sides=32):
+    """La pernera remangada sobre la pantorrilla: sin la bota, cierra el hueco entre pantalon y pierna."""
+    def tree(o):
+        return BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices],
+                                    [list(f.vertices) for f in o.data.polygons])
+    skin, trousers = tree(bare), tree(find('Female_Ranger_Legs'))
+    near = [bare.matrix_world @ v.co for v in bare.data.vertices]
+    near = [p for p in near if abs(p.z - z) < 0.025]
+    centre = Vector(((min(p.x for p in near) + max(p.x for p in near)) / 2,
+                     (min(p.y for p in near) + max(p.y for p in near)) / 2, z))
+    inner, outer = [], []
+    for k in range(sides):
+        q = 2 * math.pi * k / sides
+        d = Vector((math.cos(q), math.sin(q), 0))
+        hit = skin.ray_cast(centre, d)[0]
+        r_skin = (hit - centre).length if hit else 0.05
+        hit = trousers.ray_cast(centre + d * 0.14, -d, 0.14)[0]
+        r_cloth = (hit - centre).length if hit else r_skin + 0.012
+        r_cloth = min(max(r_cloth, r_skin + 0.006), r_skin + 0.03)
+        inner.append(centre + d * (r_skin - 0.002))
+        outer.append(centre + d * r_cloth)
+    for k, dz in enumerate((0.0, 0.016)):
+        weigh(tube('vuelta%d' % k, [p + Vector((0, 0, dz + 0.002 * math.sin(i * 0.9 + k * 2))) for i, p in enumerate(outer)],
+                   0.0095, '4d3f32', group='pie', closed=True, sides=8), rigid('calf_l'))
+    verts = [p + Vector((0, 0, 0.004)) for p in inner] + [p + Vector((0, 0, 0.004)) for p in outer]
+    faces = [(i, (i + 1) % sides, sides + (i + 1) % sides, sides + i) for i in range(sides)]
+    weigh(make('boca', verts, faces, '4d3f32', group='pie'), rigid('calf_l'))
+
+
+def trim_trousers(z=0.45):
+    """Recorta la pernera izquierda donde se remanga; lo de debajo quedaba escondido dentro de la bota."""
+    legs = find('Female_Ranger_Legs')
+    mw, inv = legs.matrix_world, legs.matrix_world.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(legs.data)
+    side = [f for f in bm.faces if (mw @ f.calc_center_median()).x > 0.012
+            and (mw @ f.calc_center_median()).z < 0.56]
+    geom = list({e for f in side for e in f.edges}) + list({v for f in side for v in f.verts}) + side
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=inv @ Vector((0, 0, z)),
+                           plane_no=(inv.to_3x3() @ Vector((0, 0, 1))).normalized(), clear_inner=True)
+    bm.to_mesh(legs.data)
+    bm.free()
+
+
+bare_cuff()
+trim_trousers()
 
 # Cordel que ata la pernera doblada
 for k, dz in enumerate((0.018, 0.032)):
@@ -987,6 +1059,10 @@ def export_parts():
             return 'Huertos'
         if o.name in COLLECTIONS['mercader'].objects:
             return 'Mercader'
+        if o.name in COLLECTIONS['bota'].objects:
+            return 'Bota'
+        if o.name in COLLECTIONS['pie'].objects:
+            return 'Pie'
         return 'Cuerpo'
 
     meshes = [o for o in scene.objects if o.type == 'MESH' and any(m.type == 'ARMATURE' for m in o.modifiers)]
@@ -1032,7 +1108,7 @@ def export_parts():
     folder = os.path.join(OUT, 'export')
     os.makedirs(folder, exist_ok=True)
     parts = {n: [o for o in meshes if groups[o.name] == n]
-             for n in ('Cuerpo', 'Huertos', 'Mercader')}
+             for n in ('Cuerpo', 'Huertos', 'Mercader', 'Bota', 'Pie')}
     for name, part in parts.items():
         bpy.ops.object.select_all(action='DESELECT')
         for o in part:
@@ -1048,6 +1124,21 @@ def export_parts():
                                   use_selection=True, export_animations=False, export_morph=False)
         tris = sum(len(f.vertices) - 2 for f in joined.data.polygons)
         print('INFO pieza', name, len(part), 'objetos', tris, 'triangulos')
+
+    # la bota suelta: la misma malla, rigida, con el origen en el tobillo
+    worn = bpy.data.objects['Vesna_Bota']
+    loose = bpy.data.objects.new('Vesna_BotaSuelta', worn.data.copy())
+    scene.collection.objects.link(loose)
+    ankle = RIG.data.bones['foot_l'].head_local.copy()
+    loose.data.transform(Matrix.Translation(-ankle))
+    loose.vertex_groups.clear()
+    bpy.ops.object.select_all(action='DESELECT')
+    loose.select_set(True)
+    bpy.context.view_layer.objects.active = loose
+    bpy.ops.export_scene.gltf(filepath=os.path.join(folder, 'SM_Vesna_BotaSuelta.glb'), export_format='GLB',
+                              use_selection=True, export_animations=False, export_morph=False, export_skins=False)
+    print('INFO tobillo', [round(v * 100, 2) for v in ankle],
+          'suela', round(min(v.co.z for v in loose.data.vertices) * 100, 2))
 
     # las armas, rigidas y en su propio marco
     for name, objs in WEAPONS.items():
@@ -1112,9 +1203,11 @@ def shot(name, angle, scale=2.0, height=0.92, res=(600, 960)):
     bpy.ops.render.render(write_still=True)
 
 
-def look(kind):
+def look(kind, barefoot=False):
     for key in ('huertos', 'mercader'):
         COLLECTIONS[key].hide_render = key != kind
+    COLLECTIONS['bota'].hide_render = barefoot
+    COLLECTIONS['pie'].hide_render = not barefoot
 
 
 for kind in ('mercader', 'huertos'):
@@ -1124,6 +1217,38 @@ for kind in ('mercader', 'huertos'):
     shot(kind + '_cara', -20, 0.52, 1.56, (600, 600))
     shot(kind + '_cara_izq', 40, 0.52, 1.56, (600, 600))
     shot(kind + '_cadera', -30, 0.85, 0.85, (600, 600))
+
+def detail(name, angle, target, scale, lift=0.55, res=(600, 700)):
+    a = math.radians(angle)
+    pos = Vector(target) + Vector((math.sin(a) * 6, -math.cos(a) * 6, 6 * lift))
+    cam.location = pos
+    cam.rotation_euler = (Vector(target) - pos).to_track_quat('-Z', 'Y').to_euler()
+    cam.data.ortho_scale = scale
+    scene.render.resolution_x, scene.render.resolution_y = res
+    scene.render.filepath = os.path.join(OUT, name + '.png')
+    bpy.ops.render.render(write_still=True)
+
+
+# descalza, y la pierna de cerca por todos los lados
+for barefoot, label in ((False, 'calzada'), (True, 'descalza')):
+    look('mercader', barefoot)
+    shot(label + '_entera', -35)
+    for side, angle, lift in (('frente', 0, 0.1), ('dentro', -80, 0.15), ('fuera', 80, 0.15), ('detras', 180, 0.15),
+                              ('arriba', 35, 1.2)):
+        detail('%s_%s' % (label, side), angle, (0.11, 0.02, 0.27), 0.68, lift)
+# la bota suelta, de pie en el suelo junto a ella
+look('mercader', True)
+loose = boot.copy()
+loose.data = boot.data.copy()
+loose.name = 'bota_suelta'
+scene.collection.objects.link(loose)
+loose.modifiers.clear()
+loose.parent = None
+loose.matrix_world = Matrix.Translation((0.34, -0.05, 0)) @ boot.matrix_world
+for side, angle, lift in (('frente', 0, 0.15), ('lado', 75, 0.35), ('boca', 20, 1.6)):
+    detail('suelta_%s' % side, angle, (0.45, -0.02, 0.25), 0.7, lift)
+shot('suelta_entera', -20, 2.0, 0.92)
+bpy.data.objects.remove(loose)
 look('mercader')
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, 'vesna.blend'))
 print('INFO listo')

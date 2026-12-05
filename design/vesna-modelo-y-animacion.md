@@ -54,7 +54,8 @@
   Fantasy**, versiones Standard gratuitas, **CC0**. Zips en `~/Downloads`,
   extraídos en `Saved/Terceros/` (ignorado por git). Blender 5.3.0 (Homebrew).
 - `Tools/adaptar_vesna.py` monta los dos aspectos en Blender y, con `exportar`,
-  escribe las piezas (`Cuerpo`, `Huertos`, `Mercader`, `Espada`, `Ballesta`) en
+  escribe las piezas (`Cuerpo`, `Huertos`, `Mercader`, `Bota`, `Pie`, `Espada`,
+  `Ballesta`, `Virote`, `Cuerda`, `BotaSuelta`) en
   `Saved/VesnaModelo/export/`. Uso en la cabecera del script.
 - `Tools/importar_vesna.py` las reimporta en `/Game/Vesna/Modelo` (commandlet).
 - `VesnaStanceComponent` usa `Cuerpo` como malla y cuelga el resto como piezas
@@ -63,6 +64,10 @@
 - Esqueleto con los nombres del maniquí, sin `spine_04/05`: el código reparte el
   giro del tronco entre las vértebras que haya. Cadera 93,2 cm, rodilla 53,5,
   tobillo 7,1 (`VesnaGait::AnkleHeight`); brazos unos 4 cm más cortos.
+
+- La bota va aparte del cuerpo (aprobado, 2026-12-05): `Bota` (calzada), `Pie` (pie descalzo
+  con la pernera remangada) y `BotaSuelta` (malla estática, origen en el tobillo). El gesto está
+  en `Vesna/VesnaBoot`; ver `design/encuentro-hondoval.md`.
 
 ## Al cambiar de cuerpo
 1. Mantener los nombres de hueso del maniquí; si no, adaptar `VesnaAnimInstance`.

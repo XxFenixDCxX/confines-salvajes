@@ -9,6 +9,8 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Vesna/VesnaBoot.h"
+#include "Vesna/VesnaBootComponent.h"
 #include "Vesna/VesnaClimbComponent.h"
 #include "Vesna/VesnaDragComponent.h"
 #include "Vesna/VesnaFall.h"
@@ -406,6 +408,7 @@ namespace VesnaPose
 		Rig.TwoBone(TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), T.Ankle, FVector::YAxisVector, T.KneePole);
 		Rig.SetRotation(Foot, Roll(T.FootRoll) * Pitch(T.FootPitch) * Yaw(-4.f) * FootRef);
 		Rig.Rotate(TEXT("ball_l"), Pitch(-T.ToeBend));
+		Pose[Foot].SetScale3D(FVector(T.FootScale));
 
 		// Muñón derecho
 		Rig.Rotate(TEXT("thigh_r"), Pitch(-T.StumpFlex) * Roll(T.StumpAbduct));
@@ -743,6 +746,20 @@ void UVesnaAnimInstance::UpdateTargets(float DeltaSeconds)
 		State.Time += DeltaSeconds;
 		FootGround = CrutchGround = 0.f;
 		Targets = VesnaDrag::Pose(VesnaGait::Evaluate(State), Drag->GetState());
+		return;
+	}
+
+	const UVesnaBootComponent* Boot = Character->FindComponentByClass<UVesnaBootComponent>();
+	if (Boot && Boot->IsChanging())
+	{
+		// Parte de estar parada con la muleta y a eso vuelve
+		State.Move = State.Run = State.Air = State.Crouch = State.Kneel = State.Phase = State.Draw = 0.f;
+		State.Hurt.Time = -1.f;
+		State.Attack = Stance->GetCombat().GetState();
+		State.Attack.Attack = EVesnaAttack::None;
+		State.Time += DeltaSeconds;
+		FootGround = CrutchGround = 0.f;
+		Targets = VesnaBoot::Pose(VesnaGait::Evaluate(State), Boot->GetPoseTime());
 		return;
 	}
 

@@ -19,6 +19,7 @@ else:
 #include "Kismet/GameplayStatics.h"
 #include "Vesna/VesnaBolt.h"
 #include "Vesna/VesnaClimbComponent.h"
+#include "Vesna/VesnaBootComponent.h"
 #include "Vesna/VesnaSword.h"
 #include "Combat/CSHealthComponent.h"
 #include "Combat/CSTrainingDummy.h"
@@ -60,6 +61,59 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 	if (!PC) return;
 	if (!Cam) { Cam = C->GetWorld()->SpawnActor<ACameraActor>(); Cam->GetCameraComponent()->SetFieldOfView(35.f); Cam->GetCameraComponent()->bConstrainAspectRatio = false; }
 	if (F == 55) { Start = C->GetActorLocation(); Face = C->GetActorRotation(); }
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaBota")))
+	{
+		// Se quita la bota, anda descalza, vuelve y se la pone. -VesnaVista=N elige la camara
+		AConfinesSalvajesCharacter* V = Cast<AConfinesSalvajesCharacter>(C);
+		UVesnaBootComponent* Boot = C->FindComponentByClass<UVesnaBootComponent>();
+		static FVector Ahead, Right;
+		if (F == 55) { PC->SetControlRotation(Face); Ahead = Face.Vector(); Right = FRotationMatrix(Face).GetUnitAxis(EAxis::Y); }
+		if (F == 90 || F == 470) Boot->Press();
+		if (F >= 380 && F < 415) C->AddMovementInput(Ahead, 1.f);
+		if (F >= 425 && F < 450) C->AddMovementInput(-Ahead, 1.f);
+		if (F >= 860 && F < 895) C->AddMovementInput(Ahead, 1.f);
+		int32 View = 0; FParse::Value(FCommandLine::Get(), TEXT("VesnaVista="), View);
+		const FVector Ways[] = { Ahead * 0.75f - Right * 0.66f + FVector(0, 0, 0.38f), Right * 1.f + Ahead * 0.12f + FVector(0, 0, 0.3f),
+			-Right * 1.f + Ahead * 0.08f + FVector(0, 0, 0.22f), Ahead * 1.f - Right * 0.05f + FVector(0, 0, 0.32f), -Ahead * 0.45f - Right * 0.7f + FVector(0, 0, 0.75f), Ahead * 0.35f + Right * 0.08f + FVector(0, 0, 1.f) };
+		if (F == 56)
+		{
+			TArray<AActor*> All; UGameplayStatics::GetAllActorsOfClass(C, ACSTrainingDummy::StaticClass(), All);
+			TArray<AActor*> Posts; UGameplayStatics::GetAllActorsOfClass(C, ACSStrikingPost::StaticClass(), Posts); All.Append(Posts);
+			for (AActor* Each : All) Each->SetActorHiddenInGame(true);
+		}
+		const FVector Middle = Start - FVector(0, 0, 28.f) + Ahead * 12.f;
+		const FVector Eye = Middle + Ways[View].GetSafeNormal() * 600.f;
+		if (F == 56)
+		{
+			UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
+			Fill->SetupAttachment(Cam->GetRootComponent());
+			Fill->RegisterComponent();
+			Fill->SetIntensityUnits(ELightUnits::Candelas);
+			Fill->SetIntensity(22.f);
+			Fill->SetAttenuationRadius(1200.f);
+			Fill->SetCastShadows(false);
+		}
+		Cam->SetActorLocationAndRotation(Eye, (Middle - Eye).Rotation());
+		PC->SetViewTarget(Cam);
+		const UVesnaAnimInstance* A = Cast<UVesnaAnimInstance>(C->GetMesh()->GetAnimInstance());
+		if (A && Boot->IsChanging() && F % 3 == 0)
+		{
+			const USkeletalMeshComponent* M = C->GetMesh();
+			const FVesnaTargets& T = A->GetTargets();
+			const auto Fist = [&](const TCHAR* Bone, bool bRight, const FVector& Offset)
+			{
+				return M->GetSocketTransform(Bone, RTS_Component).TransformPosition(UVesnaAnimInstance::HandFrame(M->GetSkeletalMeshAsset(), bRight).RotateVector(Offset));
+			};
+			UE_LOG(LogTemp, Warning, TEXT("MANOS %d t %.2f der %.1f izq %.1f pie %.1f"), F, Boot->GetPoseTime(),
+				FVector::Dist(Fist(TEXT("hand_r"), true, Stance->GripOffset), T.ClimbRight.Grip) * T.ClimbRight.Weight,
+				FVector::Dist(Fist(TEXT("hand_l"), false, -Stance->GripOffset), T.ClimbLeft.Grip) * T.ClimbLeft.Weight,
+				FVector::Dist(M->GetSocketTransform(TEXT("foot_l"), RTS_Component).GetLocation(), T.Ankle));
+		}
+		if (F % 30 == 0) UE_LOG(LogTemp, Warning, TEXT("BOTA %d descalza %d ocupada %d en %s"), F, Boot->IsBare(), Boot->IsBusy(), *(C->GetActorLocation() - Start).ToCompactString());
+		if (F >= 70) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
+		if (F > 910) FPlatformMisc::RequestExit(false);
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaHurgador")))
 	{
 		// El Hurgador creado al vuelo: Vesna calzada, luego descalza (la etiqueta), se mueve y se va.

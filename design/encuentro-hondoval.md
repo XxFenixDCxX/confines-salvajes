@@ -94,7 +94,8 @@ reaparece en el último punto de control.
   (aviso de 0,8 s, se puede esquivar) → arrastra. Unos 4 s para golpear el brazo y que
   suelte. Los golpes no lo matan: solo muere quemado desde dentro.
 - Vesna va calzada: **se descalza a propósito** para hacerlo salir (pie descalzo, bota como
-  pieza suelta y animación de quitársela; falta decidir cuándo se la vuelve a poner).
+  pieza suelta y animación de quitársela). **Se la vuelve a poner con la misma tecla**
+  (decidido, 2026-12-05): cuando quiera, mientras no la tenga enganchada.
 - Para quemarlo, **de rodillas mete un hato con brea ardiendo**.
 - Si la arrastra dentro, **cae y reaparece**.
 - Modelo **propio, por script en Blender**. Animación por código (hay que animar a Vesna
@@ -146,6 +147,19 @@ reaparece en el último punto de control.
   Sin vida deja de defenderse, se la lleva y reaparece.
 - Conocido: la ballesta de la mochila puede hundirse unos centímetros en el suelo; al
   tragársela el tronco roza la punta de la boca; sigue sin colisión.
+
+### Descalzarse (aprobado en renders y vídeo, 2026-12-05)
+- `Vesna/VesnaBoot` (posturas), `UVesnaBootComponent`; test `ConfinesSalvajes.Vesna.Bota`.
+- Tecla `B` (cruceta abajo del mando). Guarda el arma, se sienta, deja la muleta tumbada, suelta
+  las tres hebillas, saca la bota y la deja de pie a su izquierda. Se levanta como tras el arrastre.
+- La bota **se queda en el suelo**. Para calzarse hay que volver a menos de 2,5 m y pulsar: la
+  rodea si hace falta, se coloca y repite el gesto al revés. Al reaparecer vuelve calzada.
+- Descalza lleva la etiqueta `PielDesnuda` desde que la bota empieza a salir hasta que vuelve a entrar.
+- Pide sitio libre para sentarse; si no lo hay, o la bota no está a mano, lo dice en pantalla.
+- Un agarre o la caída cortan el gesto. Sentada cambiándose no se encoge al recibir daño, pero lo pierde.
+- Conocido: al tirar, la pierna asoma un instante por el lado desabrochado; la bota suelta no
+  choca; si la enganchan a mitad del gesto, la muleta saltaría a la mano.
+- Sin probar: mando y la escena con el Hurgador y la bota real juntos (la etiqueta, solo en test).
 
 ## 3. Hondoval en bloques
 Nivel propio, por script: casa de Vesna → huertos con una madriguera vacía → linde con un

@@ -21,6 +21,7 @@
 #include "Combat/CSNoise.h"
 #include "Vesna/VesnaAnimInstance.h"
 #include "Vesna/VesnaBolt.h"
+#include "Vesna/VesnaBootComponent.h"
 #include "Vesna/VesnaDragComponent.h"
 #include "Vesna/VesnaSword.h"
 #include "Kismet/GameplayStatics.h"
@@ -38,12 +39,15 @@ UVesnaStanceComponent::UVesnaStanceComponent()
 	BodyMesh = Part(TEXT("Cuerpo"));
 	GardenParts = { Part(TEXT("Huertos")) };
 	MerchantParts = { Part(TEXT("Mercader")) };
+	BootMesh = Part(TEXT("Bota"));
+	BareFootMesh = Part(TEXT("Pie"));
 	const auto Prop = [](const TCHAR* Name)
 	{
 		return TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(FString::Printf(
 			TEXT("/Game/Vesna/Modelo/%s/SM_Vesna_%s/StaticMeshes/SM_Vesna_%s.SM_Vesna_%s"), Name, Name, Name, Name)));
 	};
 	SwordMesh = Prop(TEXT("Espada"));
+	LooseBootMesh = Prop(TEXT("BotaSuelta"));
 	CrossbowMesh = Prop(TEXT("Ballesta"));
 	BoltMesh = Prop(TEXT("Virote"));
 	StringMesh = Prop(TEXT("Cuerda"));
@@ -110,6 +114,8 @@ void UVesnaStanceComponent::BeginPlay()
 
 	CreateParts(GardenParts, GardenComponents);
 	CreateParts(MerchantParts, MerchantComponents);
+	CreateParts({ BootMesh }, BootComponents);
+	CreateParts({ BareFootMesh }, BareFootComponents);
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaHuertos")))
 	{
 		Look = EVesnaLook::Gardens;
@@ -535,6 +541,10 @@ bool UVesnaStanceComponent::LetGoOfCrutch(FVector& Top, FVector& Tip, FVector& F
 void UVesnaStanceComponent::Revive()
 {
 	bCrutchLoose = false;
+	if (UVesnaBootComponent* Boot = GetOwner()->FindComponentByClass<UVesnaBootComponent>())
+	{
+		Boot->Reset();
+	}
 	if (bWeaponLoose)
 	{
 		// Vuelve a su sitio: PlaceWeapons la engancha donde toque
@@ -558,7 +568,9 @@ void UVesnaStanceComponent::Flinch(const FVector& Direction)
 {
 	ACharacter* Character = Cast<ACharacter>(GetOwner());
 	const UVesnaDragComponent* Drag = Character ? Character->FindComponentByClass<UVesnaDragComponent>() : nullptr;
-	if (!Character || (Drag && Drag->IsSeized()))
+	const UVesnaBootComponent* Boot = Character ? Character->FindComponentByClass<UVesnaBootComponent>() : nullptr;
+	// Sentada con la bota a medias no se encoge: la vida sí la pierde
+	if (!Character || (Drag && Drag->IsSeized()) || (Boot && Boot->IsChanging()))
 	{
 		return;
 	}
@@ -795,8 +807,11 @@ void UVesnaStanceComponent::BindInput(UEnhancedInputComponent* Input)
 		CrouchAction = NewObject<UInputAction>(this, TEXT("IA_VesnaCrouch"));
 		AttackAction = NewObject<UInputAction>(this, TEXT("IA_VesnaAttack"));
 		AimAction = NewObject<UInputAction>(this, TEXT("IA_VesnaAim"));
+		BootAction = NewObject<UInputAction>(this, TEXT("IA_VesnaBoot"));
 		MappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Vesna"));
 
+		MappingContext->MapKey(BootAction, EKeys::B);
+		MappingContext->MapKey(BootAction, EKeys::Gamepad_DPad_Down);
 		MappingContext->MapKey(CrouchAction, EKeys::C);
 		MappingContext->MapKey(CrouchAction, EKeys::Gamepad_FaceButton_Right);
 		MappingContext->MapKey(AttackAction, EKeys::LeftMouseButton);
@@ -814,6 +829,7 @@ void UVesnaStanceComponent::BindInput(UEnhancedInputComponent* Input)
 		MappingContext->MapKey(CrossbowAction, EKeys::Gamepad_DPad_Right);
 	}
 
+	Input->BindAction(BootAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::PressBoot);
 	Input->BindAction(CrouchAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::PressCrouch);
 	Input->BindAction(CrouchAction, ETriggerEvent::Completed, this, &UVesnaStanceComponent::ReleaseCrouch);
 	Input->BindAction(CrouchAction, ETriggerEvent::Canceled, this, &UVesnaStanceComponent::ReleaseCrouch);
@@ -829,6 +845,14 @@ void UVesnaStanceComponent::BindInput(UEnhancedInputComponent* Input)
 	Input->BindAction(ToggleStanceAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::ToggleStance);
 	Input->BindAction(SwordAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::DrawSword);
 	Input->BindAction(CrossbowAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::DrawCrossbow);
+}
+
+void UVesnaStanceComponent::PressBoot()
+{
+	if (UVesnaBootComponent* Boot = GetOwner()->FindComponentByClass<UVesnaBootComponent>())
+	{
+		Boot->Press();
+	}
 }
 
 void UVesnaStanceComponent::ApplySpeed()
@@ -881,6 +905,15 @@ void UVesnaStanceComponent::UpdateProps()
 	for (USkeletalMeshComponent* Component : MerchantComponents)
 	{
 		Component->SetVisibility(Look == EVesnaLook::Merchant);
+	}
+
+	for (USkeletalMeshComponent* Component : BootComponents)
+	{
+		Component->SetVisibility(!bBarefoot);
+	}
+	for (USkeletalMeshComponent* Component : BareFootComponents)
+	{
+		Component->SetVisibility(bBarefoot);
 	}
 
 	if (Look == EVesnaLook::Gardens && Stance == EVesnaStance::Combat)

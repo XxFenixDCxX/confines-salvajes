@@ -26,12 +26,13 @@
 - La muleta es **telescópica**: dos piezas rígidas en `/Game/Vesna/Props/Telescopica` (fuste y travesaño con vástago), sacadas del OBJ de `design/assets/` con `Tools/muleta_telescopica.py` e importadas con `Tools/importar_muleta.py`. El fuste va con la contera; el travesaño sigue a la mano (87 cm) o a la axila. Nunca se estiran.
 - Modo arma: la muleta pasa bajo la axila izquierda (se alarga hasta ella) como apoyo, el arma en la derecha; no corre.
 - Velocidades (cm/s): muleta andar 110, correr 380; arma andar 160; apuntando 70; agachada 55.
+- Descalzarse: `B` (cruceta abajo del mando) se sienta y se quita la bota; con la misma tecla, cerca de donde la dejó, se la vuelve a poner.
 - Agacharse: `C` (mando `B`) agacha o levanta; mantenido estando quieta, rodilla a tierra con la muleta tumbada al lado. Correr la levanta; agachada no salta.
 - Ataque: clic izq. (`RT`) tajo, dos toques tajo y revés, mantener estocada; clic der. (`LT`) apunta la ballesta y clic izq. dispara; recarga sola, sin poder andar ni saltar.
 - **Estado (2026-12-04)**: todas las animaciones (muleta: reposo, andar, correr; arma: reposo, andar) **aprobadas por el usuario**.
 - **Modelo nuevo de Vesna** (Quaternius CC0, dos aspectos: huertos y mercader) importado en `/Game/Vesna/Modelo` y animándose en el juego, **aprobado**, igual que el ajuste del codo al correr. Gesto de sacar/guardar espada y ballesta **aprobado** como está (2026-12-05). Mejoras del gesto **aprobadas** (2026-12-05): brazo derecho, vaina abierta por un canto y muleta apoyada en el cambio de mano. También **aprobada** la muleta telescópica (2026-12-05). Teclas `1`, `2` y `Q` probadas a mano por el usuario, todo bien (2026-12-05). **Ataque y disparo** (espada: tajo, revés, estocada; ballesta: apuntar, disparo y recarga) **aprobados** en vídeo (2026-12-05). **Agacharse y rodilla a tierra** (con muleta, espada y ballesta; de rodillas apunta a dos manos) **aprobados** en vídeo (2026-12-05); **Trepar** (`Espacio` ante un borde de 45–205 cm de un actor con la etiqueta `Trepable`) **aprobado** en vídeo (2026-12-05); aún sin bordes marcados en los niveles. El usuario lo probó en el editor con bordes de prueba: todo perfecto (2026-12-05); mando sin probar. Reflejado en el dashboard con vistas previas `.webp`. Mecánicas básicas del personaje terminadas. Leer `design/vesna-modelo-y-animacion.md`.
 - Los assets de Mixamo se borraron (2026-12-04). El trabajo de Vesna se subió y pasó a `main` desde `prototipo-inicial` (2026-12-05).
-- Tests: `Automation RunTests ConfinesSalvajes` (`Vesna.Stance`, `Vesna.Marcha`, `Vesna.Ataque`, `Vesna.Trepar`, `Vesna.Vida`, `Vesna.Impacto`, `Vesna.Virote`, `Vesna.Golpe`, `Vesna.Caida`, `Vesna.Arrastre`, `Hurgador.Asomar`, `Hurgador.Lanzar` y `Hurgador.Arrastrar`; agacharse va dentro de las dos primeras).
+- Tests: `Automation RunTests ConfinesSalvajes` (`Vesna.Stance`, `Vesna.Marcha`, `Vesna.Ataque`, `Vesna.Trepar`, `Vesna.Vida`, `Vesna.Impacto`, `Vesna.Virote`, `Vesna.Golpe`, `Vesna.Caida`, `Vesna.Arrastre`, `Vesna.Bota`, `Hurgador.Asomar`, `Hurgador.Lanzar` y `Hurgador.Arrastrar`; agacharse va dentro de las dos primeras).
 
 ## Etapa actual: primer encuentro en Hondoval
 - Orden: vida y daño → el Hurgador → Hondoval en bloques. Leer `design/encuentro-hondoval.md`.
@@ -46,8 +47,9 @@
 - **Decidido** (2026-12-05): al agarrarla, Vesna no suelta la muleta y golpea el brazo con lo que lleve (espada: tres tajos; ballesta: un virote; si no, la muleta).
 - **Aprobado en vídeo** (2026-12-05): agarre y arrastre (`Vesna/VesnaDrag`; tres golpes o un virote la libran; si no, se la traga y reaparece; tests `Hurgador.Arrastrar` y `Vesna.Arrastre`).
 - **Aprobado en vídeo** (2026-12-05): el agarre quita vida (15 al enganchar y 5 por tirón; sin vida deja de defenderse, se la traga y reaparece).
+- **Aprobado en renders y vídeo** (2026-12-05): descalzarse (`Vesna/VesnaBoot` y `VesnaBootComponent`; pie descalzo y bota suelta; la bota se queda en el suelo donde se la quitó; test `Vesna.Bota`).
 - Compilar de vez en cuando con `-DisableAdaptiveUnity`: así salen los choques de nombres entre `.cpp` que la compilación normal esconde.
-- Siguiente: el Hurgador en `Lvl_Pruebas`, aprobado por partes en vídeo (quedan descalzarse y la quema); después Hondoval en bloques.
+- Siguiente: el Hurgador en `Lvl_Pruebas`, aprobado por partes en vídeo (queda la quema); después Hondoval en bloques.
 
 ## Unreal MCP
 - Plugins `ModelContextProtocol` y `AllToolsets` activados; `.mcp.json` generado por el editor (`http://127.0.0.1:8000/mcp`). El editor tiene que estar abierto antes de iniciar la sesión de Claude Code. El servidor **no arranca solo** (`bAutoStartServer` es `false` por defecto): abrir el editor con `-ModelContextProtocolStartServer` o ejecutar `ModelContextProtocol.StartServer` en su consola. Comprobado el 2026-12-04.

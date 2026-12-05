@@ -18,9 +18,10 @@ library = unreal.EditorAssetLibrary
 if library.does_directory_exist(ROOT):
     library.delete_directory(ROOT)
 
-for part in ('Cuerpo', 'Huertos', 'Mercader', 'Espada', 'Ballesta', 'Virote', 'Cuerda'):
+RIGID = ('Espada', 'Ballesta', 'Virote', 'Cuerda', 'BotaSuelta')
+for part in ('Cuerpo', 'Huertos', 'Mercader', 'Bota', 'Pie') + RIGID:
     task = unreal.AssetImportTask()
-    prefix = 'SM' if part in ('Espada', 'Ballesta', 'Virote', 'Cuerda') else 'SKM'
+    prefix = 'SM' if part in RIGID else 'SKM'
     task.filename = os.path.join(SOURCE, '%s_Vesna_%s.glb' % (prefix, part))
     task.destination_path = '%s/%s' % (ROOT, part)
     task.automated = True

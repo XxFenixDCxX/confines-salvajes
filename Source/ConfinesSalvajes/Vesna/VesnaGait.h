@@ -170,6 +170,9 @@ struct FVesnaTargets
 	/** Doblez de los dedos para que sigan apoyados al levantar el talón */
 	float ToeBend = 0.f;
 
+	/** Menor que 1 mientras sale de la bota: así no la atraviesa al deslizarse por la caña */
+	float FootScale = 1.f;
+
 	/** Hacia dónde va la rodilla izquierda */
 	FVector KneePole = FVector(0.1f, 1.f, 0.f);
 

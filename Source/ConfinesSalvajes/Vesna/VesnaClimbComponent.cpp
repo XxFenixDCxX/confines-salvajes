@@ -8,6 +8,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Vesna/VesnaAnimInstance.h"
+#include "Vesna/VesnaBootComponent.h"
 #include "Vesna/VesnaStanceComponent.h"
 
 const FName UVesnaClimbComponent::LedgeTag(TEXT("Trepable"));
@@ -107,7 +108,8 @@ bool UVesnaClimbComponent::TryClimb()
 {
 	ACharacter* Character = Cast<ACharacter>(GetOwner());
 	UVesnaStanceComponent* Stance = Character ? Character->FindComponentByClass<UVesnaStanceComponent>() : nullptr;
-	if (IsBusy() || !Stance || Stance->GetCombat().IsBusy() || Stance->IsHurt() || !Character->GetCharacterMovement()->IsMovingOnGround()
+	const UVesnaBootComponent* Boot = Character ? Character->FindComponentByClass<UVesnaBootComponent>() : nullptr;
+	if ((Boot && Boot->IsBusy()) || IsBusy() || !Stance || Stance->GetCombat().IsBusy() || Stance->IsHurt() || !Character->GetCharacterMovement()->IsMovingOnGround()
 		|| !FindLedge(Ledge))
 	{
 		return false;
