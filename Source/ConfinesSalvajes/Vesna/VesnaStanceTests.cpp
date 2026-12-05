@@ -22,6 +22,9 @@
 #include "Vesna/VesnaStanceComponent.h"
 #include "Vesna/VesnaSword.h"
 #include "Combat/CSHealthBarComponent.h"
+#include "Vesna/VesnaFallComponent.h"
+#include "Vesna/VesnaFall.h"
+#include "Combat/CSCheckpoint.h"
 #include "Combat/CSHealthComponent.h"
 #include "Combat/CSStrikingPost.h"
 #include "Combat/CSTrainingDummy.h"
@@ -788,13 +791,11 @@ bool FVesnaHurtTest::RunTest(const FString& Parameters)
 	Hit(20.f);
 	TestTrue(TEXT("Inmune (trepando) no le pasa nada"), Health->GetHealth() == 80.f && !Stance->IsHurt());
 	Health->SetImmune(false);
-	Hit(200.f);
-	Pass(3.2f);
-	TestEqual(TEXT("Provisional: sin vida, la recupera al poco"), Health->GetHealth(), 100.f);
 	TestTrue(TEXT("La barra no se ve sin golpes y se va tras ellos"), UCSHealthBarComponent::Opacity(-1.f) == 0.f
 		&& UCSHealthBarComponent::Opacity(1.f) == 1.f && UCSHealthBarComponent::Opacity(5.f) == 0.f);
 
 	// El poste avisa antes de barrer, pega una vez y se frena en el cuerpo
+	Health->Restore();
 	Pass(1.f);
 	ACSStrikingPost* Post = World->SpawnActor<ACSStrikingPost>(FVector(-90.f, 0.f, 0.f), FRotator::ZeroRotator);
 	Post->Provoke();
@@ -816,6 +817,118 @@ bool FVesnaHurtTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Con aviso"), Warned > ACSStrikingPost::WarnTime);
 	TestTrue(FString::Printf(TEXT("No la atraviesa (%.0f)"), Stopped), Stopped < 0.f);
 	TestTrue(TEXT("Y vuelve a su sitio"), Post->IsResting() && FMath::IsNearlyEqual(Post->GetArmAngle(), ACSStrikingPost::RestAngle, 0.1f));
+
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVesnaFallTest, "ConfinesSalvajes.Vesna.Caida",
+	EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+
+bool FVesnaFallTest::RunTest(const FString& Parameters)
+{
+	constexpr float Step = 1.f / 30.f;
+
+	// La pose, desde cualquier postura: sin saltos, con el pie plantado hasta que la cadera llega, y tendida al final
+	for (int32 Case = 0; Case < 6 * 8; ++Case)
+	{
+		FVesnaGaitState State;
+		State.Move = Case % 6 == 1 || Case % 6 == 2 ? 1.f : 0.f;
+		State.Run = Case % 6 == 2 ? 1.f : 0.f;
+		State.Draw = Case % 6 == 3 ? 1.f : 0.f;
+		State.Crouch = Case % 6 >= 4 ? 1.f : 0.f;
+		State.Kneel = Case % 6 == 5 ? 1.f : 0.f;
+		State.Phase = (Case / 6) / 8.f;
+		State.Hurt.Time = VesnaGait::HurtOut;
+		const FVesnaTargets Base = VesnaGait::Evaluate(State);
+		FVesnaTargets Previous = VesnaFall::Pose(Base, 0.f);
+		float Worst = 0.f;
+		bool bPlanted = true;
+		for (float Time = Step; Time < 2.f; Time += Step)
+		{
+			const FVesnaTargets Now = VesnaFall::Pose(Base, Time);
+			if (Previous.PelvisPlaced > 0.99f)
+			{
+				Worst = FMath::Max(Worst, static_cast<float>(FVector::Dist(Now.PelvisGoal, Previous.PelvisGoal)));
+			}
+			Worst = FMath::Max(Worst, static_cast<float>(FVector::Dist(Now.Ankle, Previous.Ankle)));
+			bPlanted &= Time > VesnaFall::HipDown - 0.12f || Now.Ankle.Equals(Base.Ankle, 0.01f);
+			Previous = Now;
+		}
+		TestTrue(FString::Printf(TEXT("Caso %d: sin saltos (%.1f)"), Case, Worst), Worst < 9.f);
+		TestTrue(TEXT("El pie aguanta plantado hasta que la cadera llega al suelo"), bPlanted);
+		TestTrue(TEXT("Acaba tendida de lado sobre la izquierda"), Previous.PelvisPlaced >= 1.f && Previous.PelvisRoll > 70.f
+			&& Previous.PelvisGoal.Z < 24.f && Previous.LimpRight.Weight >= 1.f && Previous.LimpLeft.Weight >= 1.f);
+	}
+
+	// En el mundo: cae, no atiende a nada, y reaparece en el último punto de control con la vida entera
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	World->SetGameInstance(NewObject<UGameInstance>(GEngine));
+	World->SetGameMode(FURL());
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	const auto Block = [World, Cube](const FVector& At, const FVector& Size)
+	{
+		AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(At, FRotator::ZeroRotator);
+		Actor->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+		Actor->GetStaticMeshComponent()->SetStaticMesh(Cube);
+		Actor->SetActorScale3D(Size / 100.f);
+	};
+	Block(FVector(0.f, 0.f, -50.f), FVector(2000.f, 2000.f, 100.f));
+	ACharacter* Character = World->SpawnActor<ACharacter>(FVector(0.f, 0.f, 96.f), FRotator::ZeroRotator);
+	Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	UCSHealthComponent* Health = NewObject<UCSHealthComponent>(Character);
+	Health->RegisterComponent();
+	UVesnaStanceComponent* Stance = NewObject<UVesnaStanceComponent>(Character);
+	Stance->RegisterComponent();
+	UVesnaFallComponent* Fall = NewObject<UVesnaFallComponent>(Character);
+	Fall->RegisterComponent();
+	Stance->WatchHealth(Health);
+	Fall->WatchHealth(Health);
+	Fall->SetCheckpoint(FVector(0.f, 0.f, 98.f), 0.f);
+
+	ACSCheckpoint* Checkpoint = World->SpawnActor<ACSCheckpoint>(FVector(400.f, 100.f, 120.f), FRotator(0.f, 90.f, 0.f));
+	Checkpoint->Reach(Character);
+	TestTrue(TEXT("El punto de control queda de pie sobre el suelo"), Fall->GetCheckpoint().Equals(FVector(400.f, 100.f, 90.f), 3.f));
+
+	const auto Die = [&]()
+	{
+		UGameplayStatics::ApplyPointDamage(Character, 500.f, FVector::ForwardVector, FHitResult(), nullptr, nullptr, nullptr);
+	};
+	const auto Pass = [&](float Seconds)
+	{
+		for (float Time = 0.f; Time < Seconds; Time += Step)
+		{
+			static_cast<UActorComponent*>(Fall)->TickComponent(Step, LEVELTICK_All, nullptr);
+			static_cast<UActorComponent*>(Stance)->TickComponent(Step, LEVELTICK_All, nullptr);
+		}
+	};
+	Die();
+	TestTrue(TEXT("Sin vida, cae"), Fall->IsDown());
+	Pass(1.f);
+	Stance->DrawWeapon(EVesnaWeapon::Sword);
+	Stance->PressCrouch();
+	TestTrue(TEXT("Caída no atiende a nada"), Fall->IsDown() && Stance->GetStance() == EVesnaStance::Movement
+		&& Stance->GetPosture() == EVesnaPosture::Standing);
+	TestEqual(TEXT("Sin nada alrededor, cae sin girarse"), Fall->GetTurn(), 0.f);
+	Checkpoint->Reach(Character);
+	Pass(UVesnaFallComponent::RespawnAt);
+	TestTrue(TEXT("Reaparece en el punto de control, en pie y con la vida entera"), !Fall->IsDown() && !Health->IsDead()
+		&& Health->GetHealth() == 100.f && Character->GetActorLocation().Equals(Fall->GetCheckpoint(), 1.f)
+		&& FMath::IsNearlyEqual(Character->GetActorRotation().Yaw, 90.f, 0.1f));
+	Stance->DrawWeapon(EVesnaWeapon::Sword);
+	TestTrue(TEXT("Y vuelve a atender"), Stance->GetStance() == EVesnaStance::Combat);
+
+	// Con una pared donde iba a caer, se gira hacia el hueco
+	Character->SetActorLocationAndRotation(FVector(-500.f, 0.f, 98.f), FRotator::ZeroRotator);
+	Block(FVector(-500.f + 85.f, 0.f, 100.f), FVector(20.f, 160.f, 200.f));
+	Die();
+	Pass(1.f);
+	TestTrue(FString::Printf(TEXT("Junto a una pared cae hacia otro lado (%.0f)"), Fall->GetTurn()), Fall->GetTurn() != 0.f);
+	Pass(UVesnaFallComponent::RespawnAt);
+	TestTrue(TEXT("Y reaparece otra vez"), !Fall->IsDown() && !Health->IsDead());
 
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);

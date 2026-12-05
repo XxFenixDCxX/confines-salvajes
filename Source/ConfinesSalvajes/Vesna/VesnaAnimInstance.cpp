@@ -10,6 +10,8 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Vesna/VesnaClimbComponent.h"
+#include "Vesna/VesnaFall.h"
+#include "Vesna/VesnaFallComponent.h"
 #include "Vesna/VesnaStanceComponent.h"
 
 namespace VesnaPose
@@ -163,6 +165,73 @@ namespace VesnaPose
 		}
 	}
 
+	/**
+	 *  Lleva un brazo desde donde estaba (Wrist, Pole, Turn) hasta caer como dice Limp, girando brazo y antebrazo
+	 *  sin atajar por dentro del tronco. La mano sigue al antebrazo y el giro de muñeca se reparte con él
+	 */
+	void GoLimp(FRig& Rig, const TCHAR* Side, const FVesnaLimpArm& Limp, const FVector& Wrist, const FVector& Pole,
+		const FQuat* Turn, const FQuat& Frame)
+	{
+		const FString Suffix(Side);
+		const bool bRight = Suffix == TEXT("r");
+		const FString RootName = TEXT("upperarm_") + Suffix, MidName = TEXT("lowerarm_") + Suffix, EndName = TEXT("hand_") + Suffix;
+		const FCompactPoseBoneIndex Root = Rig.Find(*RootName), Mid = Rig.Find(*MidName), End = Rig.Find(*EndName);
+		if (!Root.IsValid() || !Mid.IsValid() || !End.IsValid())
+		{
+			return;
+		}
+
+		// De dónde viene
+		const FTransform Unbent[] = { Rig.Pose[Root], Rig.Pose[Mid], Rig.Pose[End] };
+		Rig.TwoBone(*RootName, *MidName, *EndName, Wrist, -FVector::YAxisVector, Pole);
+		if (Turn)
+		{
+			Rig.SetRotation(End, *Turn);
+		}
+		const FQuat Before = Rig.Global(End).GetRotation();
+		const FVector Shoulder = Rig.Global(Root).GetLocation();
+		const double Upper = FVector::Dist(Shoulder, Rig.Global(Mid).GetLocation());
+		const double Lower = FVector::Dist(Rig.Global(Mid).GetLocation(), Rig.Global(End).GetLocation());
+		const FVector FromUpper = (Rig.Global(Mid).GetLocation() - Shoulder).GetSafeNormal();
+		const FVector FromLower = (Rig.Global(End).GetLocation() - Rig.Global(Mid).GetLocation()).GetSafeNormal();
+
+		// Dónde acaba: cada tramo baja lo que haga falta hasta su altura y el resto va en la dirección pedida
+		const auto Segment = [](double Length, double Rise, const FVector2D& Way)
+		{
+			const double Z = FMath::Clamp(Rise / Length, -0.97, 0.97);
+			const FVector2D Flat = Way.GetSafeNormal() * FMath::Sqrt(1.0 - Z * Z);
+			return FVector(Flat.X, Flat.Y, Z);
+		};
+		const FVector ToUpper = Segment(Upper, Limp.ElbowHeight - Shoulder.Z, Limp.ElbowWay);
+		const FVector ToLower = Segment(Lower, Limp.WristHeight - (Shoulder + ToUpper * Upper).Z, Limp.WristWay);
+		const auto Swing = [&Limp](const FVector& From, const FVector& To)
+		{
+			return FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenVectors(From, To), Limp.Weight).RotateVector(From);
+		};
+		const FVector Elbow = Shoulder + Swing(FromUpper, ToUpper) * Upper;
+		const FVector Goal = Elbow + Swing(FromLower, ToLower) * Lower;
+		// Se resuelve otra vez desde el brazo sin doblar: encima del anterior, el giro del hombro se acumularía
+		Rig.Pose[Root] = Unbent[0];
+		Rig.Pose[Mid] = Unbent[1];
+		Rig.Pose[End] = Unbent[2];
+		Rig.TwoBone(*RootName, *MidName, *EndName, Goal, -FVector::YAxisVector, Elbow - Shoulder);
+
+		// La mano
+		const FVector Forearm = (Rig.Global(End).GetLocation() - Rig.Global(Mid).GetLocation()).GetSafeNormal();
+		const FVector Fingers(FVector2D(ToLower.X, ToLower.Y).GetSafeNormal(), -Limp.Dip);
+		const FVector Thumb = FMath::Lerp(FVector::ZAxisVector, FVector(Fingers.Y, -Fingers.X, 0.15f), Limp.Flat);
+		const FQuat Rest = VesnaGait::HandOnBar(Thumb, Fingers, bRight) * Frame.Inverse();
+		const FQuat Final = FQuat::Slerp(Before, Rest, Limp.Weight);
+		FQuat Bend, Twist;
+		(Final * Rig.Global(End).GetRotation().Inverse()).ToSwingTwist(Forearm, Bend, Twist);
+		if (Twist.W < 0.f)
+		{
+			Twist = Twist * -1.f;
+		}
+		Rig.Rotate(Mid, FQuat::Slerp(FQuat::Identity, Twist, 0.6f * Limp.Weight));
+		Rig.SetRotation(End, Final);
+	}
+
 	/** Largo del brazo del maniquí, con el que se calcularon las posiciones de la mano libre (cm) */
 	constexpr float ReferenceArm = 53.3f;
 
@@ -299,6 +368,13 @@ namespace VesnaPose
 		const FQuat HeadRef = Rig.Global(Head).GetRotation();
 
 		Rig.Move(Pelvis, T.PelvisOffset);
+		// Cuánto se ha ido la cadera al caer: los brazos parten de donde estaban respecto de ella
+		FVector Fallen = FVector::ZeroVector;
+		if (T.PelvisPlaced > 0.f)
+		{
+			Fallen = (T.PelvisGoal - Rig.Global(Pelvis).GetLocation()) * T.PelvisPlaced;
+			Rig.Move(Pelvis, Fallen);
+		}
 		Rig.Rotate(Pelvis, Yaw(T.PelvisYaw) * Roll(T.PelvisRoll) * Pitch(T.PelvisPitch));
 
 		// El giro del tronco se reparte entre las vértebras que tenga el esqueleto
@@ -318,7 +394,7 @@ namespace VesnaPose
 		}
 
 		// La cabeza mira al frente aunque el tronco se mueva
-		const FQuat HeadAim = Yaw(T.HeadYaw) * Pitch(T.HeadPitch) * HeadRef;
+		const FQuat HeadAim = Yaw(T.HeadYaw) * Roll(T.HeadRoll) * Pitch(T.HeadPitch) * HeadRef;
 		Rig.Rotate(TEXT("neck_01"), FQuat::Slerp(FQuat::Identity, HeadAim * Rig.Global(Head).GetRotation().Inverse(), 0.4f));
 		Rig.SetRotation(Head, FQuat::Slerp(Rig.Global(Head).GetRotation(), HeadAim, 0.85f));
 
@@ -327,7 +403,7 @@ namespace VesnaPose
 
 		// Pierna izquierda
 		Rig.TwoBone(TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), T.Ankle, FVector::YAxisVector, T.KneePole);
-		Rig.SetRotation(Foot, Pitch(T.FootPitch) * Yaw(-4.f) * FootRef);
+		Rig.SetRotation(Foot, Roll(T.FootRoll) * Pitch(T.FootPitch) * Yaw(-4.f) * FootRef);
 		Rig.Rotate(TEXT("ball_l"), Pitch(-T.ToeBend));
 
 		// Muñón derecho
@@ -390,9 +466,18 @@ namespace VesnaPose
 			RightOpen = FMath::Lerp(RightOpen, Climb.Fingering, Climb.Weight);
 			RightLimp *= 1.f - Climb.Weight;
 		}
-		Rig.TwoBone(TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r"), RightWrist, -FVector::YAxisVector, RightPole);
-		// La mano derecha ya viene cerrada sobre el mango en la malla
-		Rig.SetRotation(Hand, FQuat::Slerp(RightTurn * HandR.Inverse(), Rig.Global(Hand).GetRotation(), RightLimp));
+		if (T.LimpRight.Weight > 0.f)
+		{
+			const FQuat Gripping = RightTurn * HandR.Inverse();
+			GoLimp(Rig, TEXT("r"), T.LimpRight, RightWrist + Fallen, RightPole, &Gripping, HandR);
+			RightOpen = FMath::Lerp(RightOpen, T.LimpRight.Fingering, T.LimpRight.Weight);
+		}
+		else
+		{
+			Rig.TwoBone(TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r"), RightWrist, -FVector::YAxisVector, RightPole);
+			// La mano derecha ya viene cerrada sobre el mango en la malla
+			Rig.SetRotation(Hand, FQuat::Slerp(RightTurn * HandR.Inverse(), Rig.Global(Hand).GetRotation(), RightLimp));
+		}
 		if (RightOpen > 0.f)
 		{
 			RelaxRightHand(Rig, HandR, HandL, RightOpen);
@@ -474,6 +559,13 @@ namespace VesnaPose
 			Turn = FMath::Lerp(Turn, C, T.LeftOff);
 			Grasp = FMath::Lerp(Grasp, 0.8f * C, T.LeftOff);
 		}
+		if (T.LimpLeft.Weight > 0.f)
+		{
+			const FQuat Gripping = LeftRotation * HandL.Inverse();
+			GoLimp(Rig, TEXT("l"), T.LimpLeft, LeftWrist + Fallen, LeftPole, Turn > 0.5f ? &Gripping : nullptr, HandL);
+			Curl(Rig, TEXT("l"), Rig.Global(LeftHand).GetRotation() * HandL, FMath::Lerp(Grasp, T.LimpLeft.Fingering, T.LimpLeft.Weight));
+			return;
+		}
 		if (const FVesnaClimbHand& Climb = T.ClimbLeft; Climb.Weight > 0.f)
 		{
 			const FQuat Goal = HandOnBar(Climb.Thumb, Climb.Fingers, false);
@@ -482,7 +574,7 @@ namespace VesnaPose
 			Rig.TwoBone(TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), LeftWrist, -FVector::YAxisVector, LeftPole);
 			const FQuat Natural = Rig.Global(LeftHand).GetRotation();
 			Rig.SetRotation(LeftHand, FQuat::Slerp(Natural, Goal * HandL.Inverse(), Climb.Weight));
-			Curl(Rig, TEXT("l"), Rig.Global(LeftHand).GetRotation() * HandL, Climb.Fingering * Climb.Weight);
+			Curl(Rig, TEXT("l"), Rig.Global(LeftHand).GetRotation() * HandL, FMath::Lerp(Grasp, Climb.Fingering, Climb.Weight));
 			return;
 		}
 		Rig.TwoBone(TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), LeftWrist, -FVector::YAxisVector, LeftPole);
@@ -614,6 +706,29 @@ void UVesnaAnimInstance::UpdateTargets(float DeltaSeconds)
 		return;
 	}
 
+	const UVesnaFallComponent* Fall = Character->FindComponentByClass<UVesnaFallComponent>();
+	if (Fall && Fall->IsCollapsing())
+	{
+		// Cae desde la postura en que la pilló el golpe, que se queda encogida
+		FVesnaGaitState Struck = State;
+		Struck.Hurt.Push = Fall->GetPush();
+		Struck.Hurt.Time = FMath::Min(Fall->GetTime(), VesnaGait::HurtOut);
+		Struck.Attack = Stance->GetCombat().GetState();
+		FVesnaTargets Base = VesnaGait::Evaluate(Struck);
+		Base.Ankle.Z += FootGround;
+		Base.CrutchTip.Z += CrutchGround;
+		Base.CrutchGrip.Z += CrutchGround;
+		Base.PelvisOffset.Z += FMath::Min3(FootGround, CrutchGround, 0.f);
+		Targets = VesnaFall::Pose(Base, Fall->GetTime());
+		Targets.PelvisGoal.Z += FootGround;
+		for (FVesnaLimpArm* Arm : { &Targets.LimpLeft, &Targets.LimpRight })
+		{
+			Arm->ElbowHeight += FootGround;
+			Arm->WristHeight += FootGround;
+		}
+		return;
+	}
+
 	const FVesnaHurt& Hurt = Stance->GetHurt();
 	if (Hurt.Time >= 0.f)
 	{
@@ -678,6 +793,13 @@ void UVesnaAnimInstance::UpdateTargets(float DeltaSeconds)
 
 	Targets = VesnaGait::Evaluate(State);
 	OnGround(DeltaSeconds);
+}
+
+void UVesnaAnimInstance::Restart()
+{
+	State = FVesnaGaitState();
+	FootGround = CrutchGround = 0.f;
+	Targets = VesnaGait::Evaluate(State);
 }
 
 void UVesnaAnimInstance::OnGround(float DeltaSeconds)

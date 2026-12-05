@@ -159,6 +159,19 @@ los apoyos quietos; detalle en `design/encuentro-hondoval.md`.
   contrario al golpe; con espada, la hoja se abre hacia fuera para que la cabeza no caiga sobre ella.
 - `VesnaAttack` (`ApplyReload`) y `VesnaCombat` (`Stun`): recarga cortada y repetida.
 
+### Caer
+**Aprobada en vídeo** (2026-12-05), al segundo intento: la primera versión se rechazó porque
+los brazos quedaban retorcidos o se metían en el cuerpo. Detalle en `design/encuentro-hondoval.md`.
+
+- Un brazo que ya no sujeta nada se describe con `FVesnaLimpArm`: hacia dónde caen codo y
+  muñeca desde el hombro real y a qué altura quedan. La mano sigue al antebrazo.
+- Al volver a resolver un brazo ya doblado hay que partir de los huesos sin doblar, o el
+  giro del hombro se acumula.
+- La malla de las mangas se abre por el hombro si el brazo se cruza mucho por delante con
+  el tronco tumbado.
+- Revisar los brazos ampliados y desde varios ángulos (`-VesnaVuelta`), no solo la distancia
+  entre la muleta y el cuerpo: así se escapó la primera versión.
+
 ### Dashboard (`docs/`)
 Dejar reflejado todo lo hecho y añadir vistas previas de cómo se va viendo. Ojo:
 `.mp4`, `.png` y `.jpg` van por Git LFS (`.gitattributes`) y GitHub Pages no sirve

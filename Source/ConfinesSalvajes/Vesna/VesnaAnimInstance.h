@@ -39,8 +39,13 @@ public:
 	bool IsReadyToClimb() const { return State.Draw <= 0.f && State.Kneel <= 0.f && State.Crouch <= 0.f; }
 	/** Parada del todo, en la postura de reposo */
 	bool IsStill() const { return State.Move <= 0.02f && State.Air <= 0.f; }
+	/** Del todo apoyada, sin la pierna recogida del salto */
+	bool IsGrounded() const { return State.Air <= 0.f; }
 	/** Reloj de la respiración (s) */
 	float GetClock() const { return State.Time; }
+
+	/** Vuelve al reposo, sin arrastrar nada de antes (al reaparecer) */
+	void Restart();
 
 	/** Avanza la zancada y calcula los objetivos (lo llama el proxy antes de evaluar) */
 	void UpdateTargets(float DeltaSeconds);

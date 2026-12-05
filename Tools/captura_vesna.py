@@ -23,6 +23,8 @@ else:
 #include "Combat/CSHealthComponent.h"
 #include "Combat/CSTrainingDummy.h"
 #include "Combat/CSStrikingPost.h"
+#include "Vesna/VesnaFallComponent.h"
+#include "Engine/OverlapResult.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMeshActor.h"
 #include "Camera/CameraComponent.h"
@@ -333,6 +335,178 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 		if (F == 150) UE_LOG(LogTemp, Warning, TEXT("ARRIMADA %.1f"), FVector::Dist2D(C->GetActorLocation(), At));
 		if (F >= 60) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
 		if (F > 810) FPlatformMisc::RequestExit(false);
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaCaida")))
+	{
+		// En Lvl_Pruebas: cae quieta (con el poste), andando, corriendo, con espada, apuntando, agachada,
+		// de rodillas con muleta y con ballesta, saltando y pegada a un muro. -VesnaCerca / -VesnaCenital / -VesnaLado
+		const bool bClose = FParse::Param(FCommandLine::Get(), TEXT("VesnaCerca"));
+		AConfinesSalvajesCharacter* V = Cast<AConfinesSalvajesCharacter>(C);
+		static ACSStrikingPost* Post = nullptr; static float Yaw = 0.f; static FVector Spot; static float Floor = 0.f;
+		if (F == 55) { TArray<AActor*> All; UGameplayStatics::GetAllActorsOfClass(C, ACSStrikingPost::StaticClass(), All); if (All.Num()) Post = Cast<ACSStrikingPost>(All[0]); }
+		if (!Post) return;
+		UCSHealthComponent* HP = C->FindComponentByClass<UCSHealthComponent>();
+		UVesnaFallComponent* Fall = C->FindComponentByClass<UVesnaFallComponent>();
+		const FVector ByPost = Post->GetActorLocation() + FVector(0.f, 95.f, 0.f);
+		const FVector Open = Post->GetActorLocation() + FVector(-500.f, 600.f, 0.f);
+		const FVector Wall(150.f, 900.f, 0.f);
+		const auto Put = [&](const FVector& Where, float Heading)
+		{
+			Yaw = Heading; Spot = Where; const FRotator R(0.f, Heading, 0.f);
+			C->SetActorLocationAndRotation(FVector(Where.X, Where.Y, C->GetActorLocation().Z), R);
+			C->GetCharacterMovement()->StopMovementImmediately();
+			PC->SetControlRotation(R);
+			Fall->SetCheckpoint(FVector(Where.X, Where.Y, C->GetActorLocation().Z), Heading);
+			HP->Restore();
+		};
+		const auto Die = [&](const FVector& Way) { Spot = C->GetActorLocation(); UGameplayStatics::ApplyPointDamage(C, 500.f, Way, FHitResult(), nullptr, nullptr, nullptr); };
+		const auto Tap = [&](int32 T) { if (F == T) Stance->PressAttack(); if (F == T + 3) Stance->ReleaseAttack(); };
+		const auto Crouch = [&](int32 T) { if (F == T) Stance->PressCrouch(); if (F == T + 3) Stance->ReleaseCrouch(); };
+		const auto Kneel = [&](int32 T) { if (F == T) Stance->PressCrouch(); if (F == T + 25) Stance->ReleaseCrouch(); };
+		// 1: quieta, la remata el poste
+		if (F == 60) { Put(ByPost, 0.f); UGameplayStatics::ApplyPointDamage(C, 90.f, FVector::ForwardVector, FHitResult(), nullptr, nullptr, nullptr); }
+		if (F == 100) Post->Provoke();
+		// 2: andando, por la espalda
+		if (F == 280) Put(Open, 0.f);
+		if (F >= 290 && F < 330) V->DoMove(0.f, 1.f);
+		if (F == 327) Die(C->GetActorForwardVector());
+		// 3: corriendo, de frente
+		if (F == 470) { Put(Open - FVector(200.f, 0.f, 0.f), 0.f); Stance->SetWantsToRun(true); }
+		if (F >= 472 && F < 515) V->DoMove(0.f, 1.f);
+		if (F == 512) { Die(-C->GetActorForwardVector()); Stance->SetWantsToRun(false); }
+		// 4: espada en guardia
+		if (F == 660) { Put(Open, 0.f); Stance->DrawWeapon(EVesnaWeapon::Sword); }
+		if (F == 710) Die(-C->GetActorForwardVector());
+		// 5: ballesta apuntando
+		if (F == 850) { Put(Open, 0.f); Stance->DrawWeapon(EVesnaWeapon::Crossbow); }
+		if (F == 895) Stance->SetWantsToAim(true);
+		if (F == 920) Die(-C->GetActorRightVector());
+		// 6: agachada
+		if (F == 1060) { Put(Open, 0.f); Stance->SetWantsToAim(false); }
+		Crouch(1075);
+		if (F == 1110) Die(-C->GetActorForwardVector());
+		// 7: de rodillas con la muleta tumbada
+		if (F == 1250) Put(Open, 0.f);
+		Crouch(1265); Kneel(1300);
+		if (F == 1360) Die(C->GetActorRightVector());
+		// 8: de rodillas con la ballesta
+		if (F == 1500) { Put(Open, 0.f); Stance->DrawWeapon(EVesnaWeapon::Crossbow); }
+		Crouch(1550); Kneel(1585);
+		if (F == 1645) Die(-C->GetActorForwardVector());
+		// 9: saltando
+		if (F == 1790) Put(Open, 0.f);
+		if (F == 1805) V->DoJumpStart(); if (F == 1808) V->DoJumpEnd();
+		if (F == 1813) Die(-C->GetActorForwardVector());
+		// 10: con el muro a su izquierda, en guardia
+		if (F == 2000) { Put(Wall + FVector(0.f, -75.f, 0.f), 180.f); Stance->DrawWeapon(EVesnaWeapon::Sword); }
+		if (F == 2050) Die(-C->GetActorForwardVector());
+		if (F == 56)
+		{
+			UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
+			Fill->SetupAttachment(Cam->GetRootComponent());
+			Fill->RegisterComponent();
+			Fill->SetIntensityUnits(ELightUnits::Candelas);
+			Fill->SetIntensity(bClose ? 10.f : 30.f);
+			Fill->SetAttenuationRadius(1500.f);
+			Fill->SetCastShadows(false);
+		}
+		C->GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		if (F == 61) Floor = C->GetActorLocation().Z - C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		const FRotator R(0.f, Yaw, 0.f); const FVector Ahead = R.Vector(), Left = -FRotationMatrix(R).GetUnitAxis(EAxis::Y);
+		FVector Centre = Spot;
+		// Andando y corriendo la cámara la sigue
+		if ((F >= 290 && F < 327) || (F >= 472 && F < 512)) Centre = C->GetActorLocation();
+		if ((F >= 327 && F < 440) || (F >= 512 && F < 625)) Centre += Ahead * 15.f;
+		const bool bWall = F >= 2000;
+		const FVector Look = FVector(Centre.X, Centre.Y, bClose ? 30.f : 50.f) + Left * (bWall ? -10.f : bClose ? 68.f : 45.f) + Ahead * (bWall ? 45.f : 0.f);
+		FVector Dir = Ahead * 0.85f + Left * 0.3f + FVector(0.f, 0.f, 0.5f);
+		if (FParse::Param(FCommandLine::Get(), TEXT("VesnaLado"))) Dir = Left * 0.95f + Ahead * 0.25f + FVector(0.f, 0.f, 0.45f);
+		// -VesnaBajo: casi a ras de suelo, para ver si algo se hunde
+		if (FParse::Param(FCommandLine::Get(), TEXT("VesnaBajo"))) Dir = Ahead * 0.95f + Left * 0.2f + FVector(0.f, 0.f, 0.2f);
+		if (bWall) Dir = Ahead * 0.75f + Left * -0.05f + FVector(0.f, 0.f, 0.85f);
+		// Con el poste, desde su derecha y más alto, para que no la tape
+		if (F < 280) Dir = Ahead * 0.8f - Left * 0.45f + FVector(0.f, 0.f, 0.95f);
+		const FVector Eye = FParse::Param(FCommandLine::Get(), TEXT("VesnaCenital")) ? Look + FVector(0.05f, 0.f, 1.f).GetSafeNormal() * 560.f
+			: Look + Dir.GetSafeNormal() * (bClose ? 430.f : 600.f);
+		FVector Eye2 = Eye, Look2 = Look;
+		// -VesnaVuelta: en los casos 2 y 4, la cámara rodea el torso mientras cae y cuando ya está tendida
+		if (FParse::Param(FCommandLine::Get(), TEXT("VesnaVuelta")) && Fall->IsDown())
+		{
+			Look2 = C->GetMesh()->GetSocketLocation(TEXT("spine_03"));
+			const float Turned = FMath::DegreesToRadians((F % 8) * 45.f);
+			const FVector Way = Ahead * FMath::Cos(Turned) + Left * FMath::Sin(Turned) + FVector(0.f, 0.f, (F % 16) < 8 ? 0.55f : 1.6f);
+			Eye2 = Look2 + Way.GetSafeNormal() * 210.f;
+		}
+		Cam->SetActorLocationAndRotation(Eye2, (Look2 - Eye2).Rotation());
+		PC->SetViewTarget(Cam);
+		if (Fall->IsDown())
+		{
+			const USkeletalMeshComponent* M = C->GetMesh();
+			float Low = 1000.f; FName LowBone;
+			for (int32 I = 1; I < M->GetNumBones(); ++I)
+			{
+				const FName Bone = M->GetBoneName(I);
+				if (Bone.ToString().Contains(TEXT("ik_")) || Bone.ToString().Contains(TEXT("_r")) && (Bone.ToString().StartsWith(TEXT("calf")) || Bone.ToString().StartsWith(TEXT("foot")) || Bone.ToString().StartsWith(TEXT("ball")))) continue;
+				const float Z = M->GetBoneLocation(Bone).Z - Floor;
+				if (Z < Low) { Low = Z; LowBone = Bone; }
+			}
+			FVector Tip, Top, W; const bool bC = Fall->GetCrutchRest(Tip, Top); const bool bW = Fall->GetWeaponRest(W);
+			if (bC)
+			{
+				// Lo que sobra entre la muleta y el cuerpo (cm), con cada parte como una cápsula
+				float Room = 1000.f; FString Part;
+				const struct { const TCHAR* A; const TCHAR* B; float R; } Bits[] = { { TEXT("pelvis"), TEXT("spine_03"), 13.f }, { TEXT("spine_03"), TEXT("neck_01"), 12.f },
+					{ TEXT("thigh_l"), TEXT("calf_l"), 8.f }, { TEXT("calf_l"), TEXT("foot_l"), 6.f }, { TEXT("foot_l"), TEXT("ball_leaf_l"), 5.f }, { TEXT("thigh_r"), TEXT("calf_r"), 8.f },
+					{ TEXT("upperarm_l"), TEXT("lowerarm_l"), 5.f }, { TEXT("lowerarm_l"), TEXT("hand_l"), 4.f }, { TEXT("hand_l"), TEXT("middle_04_leaf_l"), 3.f },
+					{ TEXT("upperarm_r"), TEXT("lowerarm_r"), 5.f }, { TEXT("lowerarm_r"), TEXT("hand_r"), 4.f }, { TEXT("hand_r"), TEXT("middle_04_leaf_r"), 3.f } };
+				for (const auto& Bit : Bits)
+				{
+					FVector On, Off;
+					FMath::SegmentDistToSegment(Tip, Top, M->GetBoneLocation(Bit.A), M->GetBoneLocation(Bit.B), On, Off);
+					const float Left2 = FVector::Dist(On, Off) - Bit.R - 2.f;
+					if (Left2 < Room) { Room = Left2; Part = Bit.A; }
+				}
+				if (F % 5 == 0) UE_LOG(LogTemp, Warning, TEXT("HUECO %d %.1f %s"), F, Room, *Part);
+			}
+			// Cuánto sobra entre cada brazo y el cuerpo (cm; negativo = se mete), y cuánto se dobla cada muñeca
+			for (const TCHAR* S : { TEXT("r"), TEXT("l") })
+			{
+				const auto B = [M](const FString& N) { return M->GetBoneLocation(FName(*N)); };
+				const FString Sd(S);
+				const FVector Sh = B(TEXT("upperarm_") + Sd), El = B(TEXT("lowerarm_") + Sd), Wr = B(TEXT("hand_") + Sd), Fi = B(TEXT("middle_04_leaf_") + Sd);
+				const struct { FVector A, E; float R; const TCHAR* N; } Arm[] = { { FMath::Lerp(Sh, El, 0.55f), El, 4.5f, TEXT("brazo") }, { El, Wr, 3.5f, TEXT("antebrazo") }, { Wr, Fi, 2.f, TEXT("mano") } };
+				const struct { FVector A, E; float R; const TCHAR* N; } Body[] = { { B(TEXT("pelvis")), B(TEXT("spine_02")), 11.f, TEXT("cadera") }, { B(TEXT("spine_02")), B(TEXT("neck_01")), 10.f, TEXT("pecho") },
+					{ B(TEXT("head")), B(TEXT("head")) + (B(TEXT("head")) - B(TEXT("neck_01"))) * 0.9f, 9.f, TEXT("cabeza") }, { B(TEXT("thigh_l")), B(TEXT("calf_l")), 7.f, TEXT("muslo") }, { B(TEXT("thigh_r")), B(TEXT("calf_r")), 7.f, TEXT("munon") },
+					{ B(Sd == TEXT("r") ? TEXT("lowerarm_l") : TEXT("lowerarm_r")), B(Sd == TEXT("r") ? TEXT("hand_l") : TEXT("hand_r")), 3.5f, TEXT("otro") } };
+				float Room = 1000.f; FString What;
+				for (const auto& P : Arm) for (const auto& Q : Body)
+				{
+					FVector On, Off;
+					FMath::SegmentDistToSegment(P.A, P.E, Q.A, Q.E, On, Off);
+					const float L2 = FVector::Dist(On, Off) - P.R - Q.R;
+					if (L2 < Room) { Room = L2; What = FString(P.N) + TEXT("-") + Q.N; }
+				}
+				// Y que no se metan en el escenario (el suelo no cuenta: se mide aparte)
+				for (const FVector& At : { El, FMath::Lerp(El, Wr, 0.5f), Wr, Fi })
+				{
+					TArray<FOverlapResult> Found; FCollisionQueryParams Q2(NAME_None, false, C);
+					C->GetWorld()->OverlapMultiByChannel(Found, At, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(2.f), Q2);
+					for (const FOverlapResult& O : Found)
+						if (O.Component.IsValid() && O.Component->Bounds.Origin.Z + O.Component->Bounds.BoxExtent.Z > Floor + 6.f)
+							UE_LOG(LogTemp, Warning, TEXT("CHOCA %d %s %s %s"), F, S, *GetNameSafe(O.GetActor()), *At.ToCompactString());
+				}
+				const float Bent = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct((Wr - El).GetSafeNormal(), (Fi - Wr).GetSafeNormal())));
+				const auto Cs = [M](const FString& N) { return M->GetBoneLocation(FName(*N), EBoneSpaces::ComponentSpace).ToCompactString(); };
+				if (F % 6 == 0) UE_LOG(LogTemp, Warning, TEXT("SITIO %d %s spine2 %s cuello %s hombro %s codo %s mano %s"), F, S, *Cs(TEXT("spine_02")), *Cs(TEXT("neck_01")), *Cs(TEXT("upperarm_") + Sd), *Cs(TEXT("lowerarm_") + Sd), *Cs(TEXT("hand_") + Sd));
+				if (F % 3 == 0) UE_LOG(LogTemp, Warning, TEXT("BRAZO %d %s t %.2f sobra %.1f %s muneca %.0f hombro %.1f codo %.1f mano %.1f punta %.1f"), F, S, Fall->GetTime(), Room, *What, Bent, Sh.Z - Floor, El.Z - Floor, Wr.Z - Floor, Fi.Z - Floor);
+			}
+			UE_LOG(LogTemp, Warning, TEXT("CAIDA %d t %.2f giro %.0f bajo %.1f %s pelvis %.1f cabeza %.1f pie %s muleta %d %s %s arma %d %s"), F, Fall->GetTime(), Fall->GetTurn(), Low, *LowBone.ToString(),
+				M->GetSocketLocation(TEXT("pelvis")).Z - Floor, M->GetSocketLocation(TEXT("head")).Z - Floor, *M->GetSocketLocation(TEXT("foot_l")).ToCompactString(),
+				bC, *(Tip - FVector(0.f, 0.f, Floor)).ToCompactString(), *(Top - FVector(0.f, 0.f, Floor)).ToCompactString(), bW, *(W - FVector(0.f, 0.f, Floor)).ToCompactString());
+		}
+		if (F >= 75) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), true, false);
+		if (F > (FParse::Param(FCommandLine::Get(), TEXT("VesnaCorta")) ? 440 : 2195)) FPlatformMisc::RequestExit(false);
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaDano")))

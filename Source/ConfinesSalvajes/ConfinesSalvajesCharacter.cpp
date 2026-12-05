@@ -15,6 +15,7 @@
 #include "Combat/CSHealthBarComponent.h"
 #include "Combat/CSHealthComponent.h"
 #include "Vesna/VesnaClimbComponent.h"
+#include "Vesna/VesnaFallComponent.h"
 #include "Vesna/VesnaStanceComponent.h"
 
 AConfinesSalvajesCharacter::AConfinesSalvajesCharacter()
@@ -56,6 +57,7 @@ AConfinesSalvajesCharacter::AConfinesSalvajesCharacter()
 	ClimbComponent = CreateDefaultSubobject<UVesnaClimbComponent>(TEXT("ClimbComponent"));
 	HealthComponent = CreateDefaultSubobject<UCSHealthComponent>(TEXT("HealthComponent"));
 	HealthComponent->GraceTime = 0.8f;
+	FallComponent = CreateDefaultSubobject<UVesnaFallComponent>(TEXT("FallComponent"));
 	HealthBarComponent = CreateDefaultSubobject<UCSHealthBarComponent>(TEXT("HealthBarComponent"));
 
 	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character) 
@@ -116,18 +118,20 @@ void AConfinesSalvajesCharacter::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
 	StanceComponent->WatchHealth(HealthComponent);
+	// Después: la caída parte del golpe ya encajado
+	FallComponent->WatchHealth(HealthComponent);
 }
 
 bool AConfinesSalvajesCharacter::CanJumpInternal_Implementation() const
 {
-	return !StanceComponent->IsHurt() && !ClimbComponent->IsBusy() && !StanceComponent->GetCombat().IsBusy() && StanceComponent->GetPosture() == EVesnaPosture::Standing
+	return !FallComponent->IsDown() && !StanceComponent->IsHurt() && !ClimbComponent->IsBusy() && !StanceComponent->GetCombat().IsBusy() && StanceComponent->GetPosture() == EVesnaPosture::Standing
 		&& Super::CanJumpInternal_Implementation();
 }
 
 void AConfinesSalvajesCharacter::DoMove(float Right, float Forward)
 {
 	// Mientras golpea o recarga no se mueve; apuntando solo avanza, hacia donde apunta
-	if (StanceComponent->GetCombat().IsBusy() || StanceComponent->IsHurt() || ClimbComponent->IsBusy())
+	if (StanceComponent->GetCombat().IsBusy() || StanceComponent->IsHurt() || ClimbComponent->IsBusy() || FallComponent->IsDown())
 	{
 		return;
 	}
@@ -168,7 +172,7 @@ void AConfinesSalvajesCharacter::DoLook(float Yaw, float Pitch)
 void AConfinesSalvajesCharacter::DoJumpStart()
 {
 	// Ante un borde trepable, trepa; si no, salta
-	if (!ClimbComponent->IsBusy() && !ClimbComponent->TryClimb())
+	if (!FallComponent->IsDown() && !ClimbComponent->IsBusy() && !ClimbComponent->TryClimb())
 	{
 		Jump();
 	}

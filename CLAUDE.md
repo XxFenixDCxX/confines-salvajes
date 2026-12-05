@@ -38,7 +38,8 @@
 - **Aprobado** (2026-12-05): diseño de vida y daño; salud (`Combat/CSHealthComponent`), blanco de pruebas y nivel `/Game/Pruebas/Lvl_Pruebas` (`Tools/crear_nivel_pruebas.py`); la espada hace daño y rebota al chocar.
 - **Aprobado en vídeo** (2026-12-05): el virote hace 35 de daño y se queda clavado moviéndose con lo que alcanza.
 - **Aprobado en vídeo** (2026-12-05): Vesna recibe daño (vida 100, invulnerable 0,8 s, se encoge al lado contrario sin mover los apoyos, corta tajo, apuntar y recargar, inmune trepando), barra de vida provisional y poste que golpea en `Lvl_Pruebas`.
-- Siguiente: Vesna cae.
+- **Aprobado en vídeo** (2026-12-05): Vesna cae al quedarse sin vida (siempre sobre la izquierda, suelta el arma, la muleta vuelca sobre la contera), fundido y reaparición en el último punto de control (`Combat/CSCheckpoint`; aún sin poner en ningún nivel).
+- Siguiente: el Hurgador y Hondoval en bloques; antes de construirlos, proponer el diseño y que el usuario decida los puntos pendientes y el guion del prólogo.
 
 ## Unreal MCP
 - Plugins `ModelContextProtocol` y `AllToolsets` activados; `.mcp.json` generado por el editor (`http://127.0.0.1:8000/mcp`). El editor tiene que estar abierto antes de iniciar la sesión de Claude Code. El servidor **no arranca solo** (`bAutoStartServer` es `false` por defecto): abrir el editor con `-ModelContextProtocolStartServer` o ejecutar `ModelContextProtocol.StartServer` en su consola. Comprobado el 2026-12-04.

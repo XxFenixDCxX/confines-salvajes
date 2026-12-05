@@ -59,7 +59,7 @@
         <span class="fase__indice">02</span>
         <div class="fase__cuerpo">
           <h3 class="fase__nombre">Prototipo jugable</h3>
-          <p class="fase__desc">Primer nivel jugable: movimiento de Vesna (combate vs. muletas), un distrito, un monstruo. <a href="#vesna">Vesna ya se mueve, pelea y trepa</a>; su espada y su ballesta hacen daño y ella ya puede recibirlo. Faltan el distrito y el monstruo.</p>
+          <p class="fase__desc">Primer nivel jugable: movimiento de Vesna (combate vs. muletas), un distrito, un monstruo. <a href="#vesna">Vesna ya se mueve, pelea y trepa</a>; su espada y su ballesta hacen daño y ella ya puede recibirlo y caer. Faltan el distrito y el monstruo.</p>
         </div>
         <span class="fase__estado">En curso</span>
       </li>
@@ -207,6 +207,17 @@
         </figcaption>
       </figure>
       <figure class="vista">
+        <button class="vista__marco" type="button" data-animacion="media/vesna/caida.webp" data-portada="media/vesna/caida-portada.webp" aria-pressed="false">
+          <img src="media/vesna/caida-portada.webp" width="480" height="360" alt="Vesna: cae al quedarse sin vida" loading="lazy">
+          <span class="vista__boton" aria-hidden="true">Ver animación</span>
+        </button>
+        <figcaption>
+          <h3 class="vista__nombre">Caer</h3>
+          <p class="vista__texto">Le falla el apoyo, suelta el arma y la muleta vuelca sin ella. Se funde a negro y vuelve al último punto de control.</p>
+          <p class="vista__control">Al quedarse sin vida · no hay curación</p>
+        </figcaption>
+      </figure>
+      <figure class="vista">
         <button class="vista__marco" type="button" data-animacion="media/vesna/agachada.webp" data-portada="media/vesna/agachada-portada.webp" aria-pressed="false">
           <img src="media/vesna/agachada-portada.webp" width="480" height="360" alt="Vesna: agacharse y rodilla a tierra" loading="lazy">
           <span class="vista__boton" aria-hidden="true">Ver animación</span>
@@ -243,7 +254,7 @@
 
     <p class="vistas__nota">
       Todo lo anterior está aprobado sobre vídeo.
-      Pendiente: que Vesna caiga al quedarse sin vida, probar el mando
+      Pendiente: probar el mando
       y marcar bordes trepables en los niveles.
       Detalle en
       <a href="https://github.com/XxFenixDCxX/confines-salvajes/blob/main/design/vesna-modelo-y-animacion.md">design/vesna-modelo-y-animacion.md</a>.

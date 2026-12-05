@@ -127,6 +127,24 @@ struct FVesnaClimbHand
 	float Fingering = 0.f;
 };
 
+/**
+ *  Un brazo que ya no sujeta nada: hacia dónde caen el codo y la muñeca desde el hombro real, y a qué altura
+ *  del suelo quedan. Así ni se mete en el cuerpo ni depende de dónde haya acabado el tronco
+ */
+struct FVesnaLimpArm
+{
+	float Weight = 0.f;
+	/** Hacia dónde van, en planta y en el espacio de la malla, el codo desde el hombro y la muñeca desde el codo */
+	FVector2D ElbowWay = FVector2D(0.f, 1.f), WristWay = FVector2D(0.f, 1.f);
+	float ElbowHeight = 0.f, WristHeight = 0.f;
+	/** La mano sigue al antebrazo: 0 = pulgar arriba; 1 = tumbada (la derecha palma abajo, la izquierda palma arriba) */
+	float Flat = 0.f;
+	/** Cuánto miran hacia abajo los nudillos (negativo: hacia arriba) */
+	float Dip = 0.f;
+	/** Igual que en FVesnaClimbHand */
+	float Fingering = 0.f;
+};
+
 /** Salida: lo que la pose tiene que cumplir */
 struct FVesnaTargets
 {
@@ -138,6 +156,12 @@ struct FVesnaTargets
 	float HeadPitch = 0.f, HeadYaw = 0.f;
 	/** Cuánto sube cada hombro al cargar peso en la muleta (grados) */
 	float HikeRight = 0.f, HikeLeft = 0.f;
+
+	/** Cayendo: la cadera va a un punto concreto, en la medida de PelvisPlaced */
+	FVector PelvisGoal = FVector::ZeroVector;
+	float PelvisPlaced = 0.f;
+	/** Positivo: ladeado hacia su izquierda */
+	float HeadRoll = 0.f, FootRoll = 0.f;
 
 	/** Tobillo izquierdo */
 	FVector Ankle = FVector(9.f, 0.f, 8.1f);
@@ -151,6 +175,7 @@ struct FVesnaTargets
 
 	/** Trepando, las manos van adonde marca VesnaClimb */
 	FVesnaClimbHand ClimbRight, ClimbLeft;
+	FVesnaLimpArm LimpRight, LimpLeft;
 	/** Cuánto se atraviesa el travesaño de la muleta, como cuando está tumbada */
 	float CrutchTurn = 0.f;
 

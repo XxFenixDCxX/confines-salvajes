@@ -14,6 +14,7 @@ class UVesnaStanceComponent;
 class UVesnaClimbComponent;
 class UCSHealthComponent;
 class UCSHealthBarComponent;
+class UVesnaFallComponent;
 struct FInputActionValue;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
@@ -49,6 +50,10 @@ class AConfinesSalvajesCharacter : public ACharacter
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
 	UCSHealthBarComponent* HealthBarComponent;
+
+	/** Vesna: la caída al quedarse sin vida y la reaparición */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	UVesnaFallComponent* FallComponent;
 	
 protected:
 

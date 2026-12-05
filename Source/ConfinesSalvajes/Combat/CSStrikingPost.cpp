@@ -209,7 +209,8 @@ void ACSStrikingPost::Tick(float DeltaSeconds)
 			for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
 			{
 				const FVector Local = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
-				if (It->IsPlayerControlled() && Local.Size2D() <= Near
+				const UCSHealthComponent* Health = It->FindComponentByClass<UCSHealthComponent>();
+				if (It->IsPlayerControlled() && !(Health && Health->IsDead()) && Local.Size2D() <= Near
 					&& FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(Local.Y, Local.X))) <= Fan)
 				{
 					SetState(EState::Warning);

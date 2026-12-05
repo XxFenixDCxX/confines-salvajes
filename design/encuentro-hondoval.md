@@ -22,7 +22,7 @@ reaparece en el último punto de control.
 | Impacto de la espada con rebote | Hecho y **aprobado en vídeo** (2026-12-05) |
 | Virote: daño y quedarse clavado en cuerpos | Hecho y **aprobado en vídeo** (2026-12-05) |
 | Vesna recibe daño (se encoge hacia el lado contrario, corta apuntar y recargar, no trepando) | Hecho y **aprobado en vídeo** (2026-12-05) |
-| Vesna cae: le falla el apoyo, suelta el arma, la muleta vuelca sobre la contera | Pendiente |
+| Vesna cae: le falla el apoyo, suelta el arma, la muleta vuelca sobre la contera | Hecho y **aprobado en vídeo** (2026-12-05) |
 
 ### Cómo funciona lo hecho
 - `Combat/CSHealthComponent`: vida sobre el daño de Unreal (`ApplyPointDamage`).
@@ -53,10 +53,30 @@ reaparece en el último punto de control.
   daño y se desvanece a los 3 s. El HUD se mejorará más adelante.
 - `Combat/CSStrikingPost`: poste de pruebas que arma el brazo 0,9 s (en rojo), barre, quita
   20 y se detiene en el cuerpo. Está en `Lvl_Pruebas`. De rodillas, le da en la cabeza.
-- Provisional hasta que esté la caída: al llegar a 0 se recupera sola a los 3 s.
 - Test `Vesna.Golpe`. Captura: `-VesnaShots -VesnaDano` (`-VesnaCerca`, `-VesnaCenital`,
   `-VesnaDelante`). Vídeo local: `Saved/vesna-dano.mp4`.
 - Sin probar: golpe saltando o a medio sacar el arma, espada y virote contra el poste, mando.
+
+### Vesna cae
+- Con la vida a 0 se encoge, le cede la rodilla y queda tendida sobre la izquierda (lo de la
+  espalda queda arriba). El pie aguanta plantado hasta que la cadera llega al suelo. En el
+  aire, primero aterriza. No atiende a ningún control.
+- Brazos: el de arriba, a lo largo del costado con la mano vencida sobre la cadera; el de
+  abajo, estirado por el suelo hacia delante, palma arriba. Echado por delante del pecho,
+  el hombro de la malla se abre: se descartó.
+- Suelta el arma que llevara (cae y queda tumbada, sin resbalar) y la muleta, que vuelca
+  sobre la contera y se apoya en lo que encuentre. Si ya estaba tumbada, no se mueve.
+- Si no cabe, gira al caer (de 30° en 30°) buscando sitio libre de paredes, con suelo y sin
+  tumbarse sobre la muleta.
+- Fundido a los 2,9 s y reaparición a los 4 s en el último punto de control: vida entera,
+  muleta en la mano, ballesta cargada.
+- `Vesna/VesnaFall` (pose), `Vesna/VesnaFallComponent` (soltar, girar, fundido) y
+  `Combat/CSCheckpoint` (volumen; todavía no hay ninguno puesto: se reaparece en la salida).
+- Test `Vesna.Caida`. Captura: `-VesnaShots -VesnaCaida` en `Lvl_Pruebas` (`-VesnaCerca`,
+  `-VesnaLado`, `-VesnaBajo`, `-VesnaCenital`, `-VesnaVuelta` rodea el torso, `-VesnaCorta`
+  solo las dos primeras). Vídeos locales: `Saved/vesna-caida*.mp4`.
+- Sin probar: pendientes, escaleras y cornisas, caer a medio sacar el arma o a medio tajo,
+  mando.
 
 ### Conocido, sin corregir
 - El revés solo sale si el tajo no choca: al rebotar se corta el combo.

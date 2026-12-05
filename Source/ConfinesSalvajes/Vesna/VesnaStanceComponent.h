@@ -81,6 +81,19 @@ public:
 
 	const FVesnaHurt& GetHurt() const { return Hurt; }
 
+	/** Se queda sin vida: ya no atiende a nada */
+	void Collapse();
+
+	/** Suelta el arma que tenga en la mano (nullptr si no tiene) y deja de colocarla */
+	UStaticMeshComponent* LetGoOfWeapon();
+	/** Suelta la muleta y deja de colocarla: dónde estaban el extremo de arriba y la contera. false si ya estaba en el suelo */
+	bool LetGoOfCrutch(FVector& Top, FVector& Tip, FVector& Facing);
+	/** Coloca las dos piezas de la muleta entre la contera y el extremo de arriba */
+	void SetCrutch(const FVector& Top, const FVector& Tip, const FVector& Facing);
+
+	/** Vuelve a estar como al empezar: en pie, con la muleta, las armas a la espalda y la ballesta cargada */
+	void Revive();
+
 	/** Trepando no atiende a los botones de armas, atacar, agacharse ni correr */
 	void SetLocked(bool bNewLocked) { bLocked = bNewLocked; bCrouchHeld = false; }
 
@@ -254,7 +267,6 @@ private:
 	void ApplyFacing();
 	void UpdateHurt(float DeltaTime);
 	void HandleDamaged(float Damage, const FVector& Direction) { Flinch(Direction); }
-	void HandleDied(const FVector& Direction);
 	void CreateParts(const TArray<TSoftObjectPtr<USkeletalMesh>>& Meshes, TArray<TObjectPtr<USkeletalMeshComponent>>& Out);
 	void UpdateProps();
 	/** Orienta la muleta desde la mano o la axila hasta el punto de apoyo que marca la animación, y la alarga */
@@ -298,8 +310,11 @@ private:
 	bool bLocked = false;
 
 	FVesnaHurt Hurt;
-	/** Provisional, hasta que esté la caída: sin vida, al poco la recupera. Negativo si la tiene */
-	float RestoreIn = -1.f;
+	bool bCrutchLoose = false;
+	bool bWeaponLoose = false;
+	EVesnaWeapon LooseWeapon = EVesnaWeapon::Sword;
+	/** Cómo quedó colocada la muleta la última vez */
+	FVector CrutchTop = FVector::ZeroVector, CrutchTipAt = FVector::ZeroVector, CrutchFacing = FVector::ForwardVector;
 	TWeakObjectPtr<UCSHealthComponent> Watched;
 
 	EVesnaWeapon Weapon = EVesnaWeapon::Sword;
