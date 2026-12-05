@@ -87,27 +87,45 @@ reaparece en el último punto de control.
 - Por las medidas, andando pegada a un muro la punta de la espada en guardia puede
   meterse en él (anterior a esta etapa; sin capturar).
 
-## 2. El Hurgador (esquema, sin aprobar en detalle)
-- Casi nunca se ve entero: hocico ciego y dos brazos largos articulados con garfio.
-- Madriguera: aro de tierra apisonada en forma de lágrima, con surcos hacia dentro.
-- Oculto → nota piel desnuda → asoma y tantea → agarra el tobillo → arrastra. Los golpes
-  le hacen soltar pero no lo matan: solo muere quemado desde dentro.
-- Animación por código. De packs descargados, como mucho la malla.
+## 2. El Hurgador (propuesta aprobada, 2026-12-05)
+- Casi nunca se ve entero: hocico ciego y dos brazos articulados de ~2,5 m con garfio.
+- Madriguera: aro de tierra apisonada en lágrima (~2,2 x 1,4 m) con surcos de 3 m hacia dentro.
+- Ciclo: oculto → nota piel desnuda (tiembla la tierra) → asoma y tantea → lanza el garfio
+  (aviso de 0,8 s, se puede esquivar) → arrastra. Unos 4 s para golpear el brazo y que
+  suelte. Los golpes no lo matan: solo muere quemado desde dentro.
+- Vesna va calzada: **se descalza a propósito** para hacerlo salir (pie descalzo, bota como
+  pieza suelta y animación de quitársela; falta decidir cuándo se la vuelve a poner).
+- Para quemarlo, **de rodillas mete un hato con brea ardiendo**.
+- Si la arrastra dentro, **cae y reaparece**.
+- Modelo **propio, por script en Blender**. Animación por código (hay que animar a Vesna
+  arrastrada y levantándose).
+- Orden: primero el Hurgador en `Lvl_Pruebas`, aprobado por partes en vídeo; después el nivel.
 
-Por decidir (recomendación primero):
-- Vesna va calzada: se descalza a propósito para hacerlo salir / un golpe le rompe la
-  polaina / rescata a alguien descalzo.
-- Quemarlo: de rodillas mete un hato con brea ardiendo / virote incendiario.
-- Si la arrastra dentro: cae / último forcejeo.
-- Modelo: propio, por script en Blender / malla de Quaternius (habría que descargar el
-  pack para elegirla; la web del autor dice CC0 y la ficha de Sketchfab marca CC BY).
+### Modelo (aprobado en renders, 2026-12-05)
+- `Tools/modelar_hurgador.py` (Blender) genera la madriguera y siete piezas rígidas: brazo y
+  antebrazo (1,05 m cada uno), garfio, pinza, cuello (0,34 m, se repite), cabeza y mandíbula.
+  Cada una con el origen en su articulación, alargada hacia +X y el lomo hacia +Z.
+- Cabeza sin ojos, con escudos en el lomo y el morro rodeado de dedos carnosos.
+- La boca de la madriguera es una superficie oscura a ras de suelo: no se agujerea el terreno.
+- Renders locales en `Saved/hurgador-*.png`.
 
-## 3. Hondoval en bloques (esquema)
+### Asomar y tantear (aprobado en vídeo, 2026-12-05)
+- `Source/ConfinesSalvajes/Hurgador`: `FHurgadorMind` decide estados y posturas; `ACSHurgador`
+  coloca las piezas. Test `ConfinesSalvajes.Hurgador.Asomar`.
+- Nota a quien lleve la etiqueta `PielDesnuda` a menos de 5,5 m. Tiembla la tierra 1,4 s,
+  asoma en 2,4 s (brazos y después cabeza) y tantea; 2,5 s sin rastro y se recoge en 1,8 s.
+- Al tantear solo elige sitio para una mano cuando la levanta; posada no se desliza.
+- Todavía no agarra, no choca con nada y no está puesto en ningún nivel.
+- El test no cuenta los surcos: algún garfio puede hundirse unos centímetros en sus crestas.
+
+## 3. Hondoval en bloques
 Nivel propio, por script: casa de Vesna → huertos con una madriguera vacía → linde con un
 borde bajo y uno alto marcados `Trepable` → paso con surcos y salientes de refugio →
-claro de la madriguera (encuentro y quema) → vuelta a la aldea.
+claro de la madriguera (encuentro y quema) → vuelta a la aldea. Puntos de control
+(`Combat/CSCheckpoint`) en los huertos y antes del claro. Aprobado (2026-12-05).
 
-## Prólogo: guion propuesto (sin aprobar ni construir)
+## Prólogo: guion aprobado (2026-12-05), sin construir
+Se construye después del nivel.
 
 | # | Plano | Qué pasa | Dur. |
 |---|---|---|---|
@@ -128,5 +146,4 @@ claro de la madriguera (encuentro y quema) → vuelta a la aldea.
 
 Exige al Hurgador: garfio capaz de agarrar un tobillo, arrastre a velocidad variable, soltar
 el cuerpo y llevarse la pierna, y cámara posible desde dentro de la madriguera. La niña
-necesitará modelo y carrera a dos piernas propios. Quién la salva está por decidir
-(propuesta: su madre, con una hoz).
+necesitará modelo y carrera a dos piernas propios. La salva **su madre, con una hoz**.

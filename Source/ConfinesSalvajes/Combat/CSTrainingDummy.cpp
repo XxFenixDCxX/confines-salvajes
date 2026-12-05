@@ -16,7 +16,7 @@
 namespace
 {
 	/** Tumbado del todo, el saco toca el suelo (grados) */
-	constexpr float Flat = 76.f;
+	constexpr float FullyDown = 76.f;
 	/** Lo que tarda en aparecer uno nuevo (s) */
 	constexpr float NewAfter = 3.f;
 }
@@ -157,15 +157,15 @@ void ACSTrainingDummy::Tick(float DeltaSeconds)
 			LeanSpeed += (-140.f * Lean - 5.f * LeanSpeed) * Step;
 			Lean += LeanSpeed * Step;
 		}
-		else if (Lean.Size() < Flat)
+		else if (Lean.Size() < FullyDown)
 		{
 			// Roto: cae por su peso hacia donde iba y se queda en el suelo
 			const FVector2D Way = (Lean + LeanSpeed * 0.05f).GetSafeNormal();
 			LeanSpeed += Way * (60.f + 420.f * FMath::Sin(FMath::DegreesToRadians(Lean.Size()))) * Step;
 			Lean += LeanSpeed * Step;
-			if (Lean.Size() >= Flat)
+			if (Lean.Size() >= FullyDown)
 			{
-				Lean = Lean.GetSafeNormal() * Flat;
+				Lean = Lean.GetSafeNormal() * FullyDown;
 				LeanSpeed = FVector2D::ZeroVector;
 			}
 		}

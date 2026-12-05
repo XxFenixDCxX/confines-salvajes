@@ -1,0 +1,136 @@
+// Confines Salvajes
+
+#pragma once
+
+#include "CoreMinimal.h"
+
+/**
+ *  Dónde está cada parte del Hurgador y cuándo cambia, sin actores ni mallas.
+ *  Todo en cm y en el espacio de la madriguera: +X hacia la punta de la lágrima, suelo en Z = 0.
+ */
+namespace HurgadorShape
+{
+	/** Largo del brazo y del antebrazo; deben coincidir con Tools/modelar_hurgador.py */
+	constexpr float Upper = 105.f;
+	constexpr float Fore = 105.f;
+	/** Aro del garfio: distancia de su centro a la muñeca y radio */
+	constexpr float CurlX = 18.f;
+	constexpr float Curl = 15.5f;
+	constexpr float NeckLength = 34.f;
+	constexpr int32 NeckPieces = 4;
+	/** Ejes de la pinza y de la mandíbula en su pieza madre */
+	inline const FVector PincerAt(3.5f, 0.f, -4.5f);
+	inline const FVector JawAt(12.f, 0.f, -4.5f);
+	/** La lágrima: largo, ancho y, desde su contorno, hasta dónde llega el aro hacia dentro y hacia fuera */
+	constexpr float Length = 220.f;
+	constexpr float Width = 140.f;
+	constexpr float RimInner = 13.5f;
+	constexpr float RimOuter = 20.f;
+	constexpr float RimHeight = 13.f;
+
+	/** Punto del contorno de la lágrima (T en radianes; 0 es la punta) */
+	FVector Teardrop(float T, float Scale = 1.f);
+}
+
+struct FHurgadorArm
+{
+	FVector Shoulder = FVector::ZeroVector;
+	FVector Wrist = FVector::ZeroVector;
+	/** Hacia dónde sale el codo */
+	FVector Pole = FVector::UpVector;
+	/** Hacia dónde se alarga el garfio y hacia dónde mira su lomo */
+	FVector Aim = FVector::ForwardVector;
+	FVector Up = FVector::UpVector;
+
+	/** El codo, y la muñeca recortada a lo que da el brazo */
+	void Solve(FVector& Elbow, FVector& Reached) const;
+	/** Puntos de la mano y su grosor, ya colocados */
+	void HandPoints(TArray<TPair<FVector, float>>& Out) const;
+	/** Cuánto baja la mano por debajo de la muñeca */
+	float HandDrop() const;
+};
+
+struct FHurgadorHead
+{
+	/** El cuello es una curva de Root a At que tira hacia Bend */
+	FVector Root = FVector::ZeroVector;
+	FVector Bend = FVector::ZeroVector;
+	FVector At = FVector::ZeroVector;
+	FVector Look = FVector::ForwardVector;
+	FVector Up = FVector::UpVector;
+	/** Apertura de la mandíbula (grados) */
+	float Gape = 0.f;
+
+	FVector NeckPoint(float T) const;
+};
+
+struct FHurgadorPose
+{
+	/** 0: el de -Y; 1: el de +Y */
+	FHurgadorArm Arm[2];
+	FHurgadorHead Head;
+};
+
+enum class EHurgadorState : uint8
+{
+	Hidden,
+	/** Ha notado piel: tiembla la tierra */
+	Tremor,
+	Emerging,
+	/** Asomado, tanteando */
+	Probing,
+	Retreating
+};
+
+/** Lo que decide el Hurgador: estados, tiempos y la postura de cada instante */
+struct CONFINESSALVAJES_API FHurgadorMind
+{
+	static constexpr float TremorTime = 1.4f;
+	static constexpr float EmergeTime = 2.4f;
+	static constexpr float RetreatTime = 1.8f;
+	/** Cuánto sigue buscando después de perder el rastro (s) */
+	static constexpr float Patience = 2.5f;
+	/** Cuánto gira la cabeza hacia lo que busca (grados) */
+	static constexpr float MaxYaw = 34.f;
+
+	FHurgadorMind();
+
+	/** Target: dónde está la piel que nota, en el espacio de la madriguera; solo cuenta si bSensed */
+	void Tick(float DeltaSeconds, bool bSensed, const FVector& Target);
+
+	EHurgadorState GetState() const { return State; }
+	float GetStateTime() const { return Time; }
+	const FHurgadorPose& GetPose() const { return Pose; }
+	/** Cuánto tiembla la tierra, de 0 a 1 */
+	float GetShake() const { return Shake; }
+	/** La mano está en el aire, cambiando de sitio */
+	bool IsHandLifted(int32 Index) const;
+
+	static FHurgadorPose HiddenPose();
+	/** Asomado y quieto, mirando al frente */
+	static FHurgadorPose RestPose();
+
+private:
+
+	struct FSpot
+	{
+		float Angle = 0.f;
+		float Reach = 0.f;
+	};
+
+	void SetState(EHurgadorState NewState);
+	FHurgadorPose Emerge(float Elapsed) const;
+	FHurgadorPose Probe(float DeltaSeconds);
+	static FHurgadorArm Placed(int32 Index, const FSpot& Spot);
+
+	EHurgadorState State = EHurgadorState::Hidden;
+	FHurgadorPose Pose;
+	FHurgadorPose LeftFrom;
+	float Time = 0.f;
+	float Shake = 0.f;
+	float Lost = 0.f;
+	float Yaw = 0.f;
+	FSpot From[2];
+	FSpot To[2];
+	int32 Step[2] = { 0, 0 };
+};

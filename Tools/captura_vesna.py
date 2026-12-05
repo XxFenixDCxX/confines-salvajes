@@ -23,6 +23,7 @@ else:
 #include "Combat/CSHealthComponent.h"
 #include "Combat/CSTrainingDummy.h"
 #include "Combat/CSStrikingPost.h"
+#include "Hurgador/CSHurgador.h"
 #include "Vesna/VesnaFallComponent.h"
 #include "Engine/OverlapResult.h"
 #include "Components/StaticMeshComponent.h"
@@ -58,6 +59,53 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 	if (!PC) return;
 	if (!Cam) { Cam = C->GetWorld()->SpawnActor<ACameraActor>(); Cam->GetCameraComponent()->SetFieldOfView(35.f); Cam->GetCameraComponent()->bConstrainAspectRatio = false; }
 	if (F == 55) { Start = C->GetActorLocation(); Face = C->GetActorRotation(); }
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaHurgador")))
+	{
+		// El Hurgador creado al vuelo: Vesna calzada, luego descalza (la etiqueta), se mueve y se va
+		static ACSHurgador* H = nullptr;
+		const FVector Den(-700.f, 200.f, 0.f);
+		if (F == 55)
+		{
+			H = C->GetWorld()->SpawnActor<ACSHurgador>(Den, FRotator::ZeroRotator);
+			C->SetActorLocationAndRotation(Den + FVector(330.f, 0.f, Start.Z), FRotator(0.f, 180.f, 0.f));
+			PC->SetControlRotation(FRotator(0.f, 180.f, 0.f));
+		}
+		if (F < 56) return;
+		AConfinesSalvajesCharacter* V = Cast<AConfinesSalvajesCharacter>(C);
+		if (F == 90) C->Tags.Add(ACSHurgador::BareSkinTag);
+		if (F >= 330 && F < 370) C->AddMovementInput(FVector(0.f, 1.f, 0.f), 1.f);
+		if (F >= 450 && F < 530) C->AddMovementInput(FVector(0.f, -1.f, 0.f), 1.f);
+		if (F == 620) C->Tags.Remove(ACSHurgador::BareSkinTag);
+		const bool bClose = FParse::Param(FCommandLine::Get(), TEXT("VesnaCerca"));
+		const bool bSide = FParse::Param(FCommandLine::Get(), TEXT("VesnaLado"));
+		const bool bTop = FParse::Param(FCommandLine::Get(), TEXT("VesnaCenital"));
+		FVector Look = Den + FVector(bClose ? 10.f : 120.f, 0.f, bClose ? 40.f : 30.f);
+		FVector From = bSide ? FVector(0.02f, -1.f, 0.12f) : bTop ? FVector(0.12f, -0.05f, 1.f)
+			: bClose ? FVector(0.72f, -0.62f, 0.33f) : FVector(0.42f, -0.8f, 0.52f);
+		const float Distance = bClose ? 560.f : bTop ? 1150.f : 1250.f;
+		if (F == 56)
+		{
+			UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
+			Fill->SetupAttachment(Cam->GetRootComponent());
+			Fill->RegisterComponent();
+			Fill->SetIntensityUnits(ELightUnits::Candelas);
+			Fill->SetIntensity(bClose ? 18.f : 40.f);
+			Fill->SetAttenuationRadius(1800.f);
+			Fill->SetCastShadows(false);
+		}
+		const FVector Eye = Look + From.GetSafeNormal() * Distance;
+		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
+		PC->SetViewTarget(Cam);
+		static EHurgadorState Last = EHurgadorState::Hidden;
+		if (H && H->GetMind().GetState() != Last)
+		{
+			Last = H->GetMind().GetState();
+			UE_LOG(LogTemp, Warning, TEXT("HURGADOR %d estado %d"), F, int32(Last));
+		}
+		if (F >= 70) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
+		if (F > (bClose || bSide || bTop ? 440 : 765)) FPlatformMisc::RequestExit(false);
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaAtaque")))
 	{
 		if (F == 55) PC->SetControlRotation(Face);
