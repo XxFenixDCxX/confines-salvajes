@@ -2,6 +2,7 @@
 
 #include "Hurgador/CSHurgador.h"
 #include "Combat/CSHealthComponent.h"
+#include "Combat/CSNoise.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -9,13 +10,15 @@
 #include "GameFramework/Pawn.h"
 #include "UObject/ConstructorHelpers.h"
 
-using namespace HurgadorShape;
-
 const FName ACSHurgador::BareSkinTag(TEXT("PielDesnuda"));
 
 namespace
 {
 	constexpr int32 ClodCount = 54;
+	/** Dos ruidos con menos de esto entre medias son del mismo movimiento (s) */
+	constexpr float SameStride = 0.45f;
+	/** Lo más deprisa que supone que se mueve lo que oye (cm/s) */
+	constexpr float FastestPrey = 400.f;
 
 	/** Un valor fijo entre 0 y 1 para cada terrón */
 	float Scatter(int32 Index, float Salt)
@@ -80,7 +83,7 @@ ACSHurgador::ACSHurgador()
 		if (Index < 34)
 		{
 			const float Around = FMath::Lerp(0.5f, 2.f * PI - 0.5f, (Index + 0.8f * Scatter(Index, 1.f)) / 34.f);
-			Home = Teardrop(Around, 1.f) + Teardrop(Around, 1.f).GetSafeNormal() * (24.f + 26.f * Scatter(Index, 2.f));
+			Home = HurgadorShape::Teardrop(Around, 1.f) + HurgadorShape::Teardrop(Around, 1.f).GetSafeNormal() * (24.f + 26.f * Scatter(Index, 2.f));
 		}
 		else
 		{
@@ -132,12 +135,47 @@ const APawn* ACSHurgador::Sensed() const
 	return Nearest;
 }
 
+void ACSHurgador::PostRegisterAllComponents()
+{
+	Super::PostRegisterAllComponents();
+	if (UCSNoiseSubsystem* Noise = GetWorld() ? GetWorld()->GetSubsystem<UCSNoiseSubsystem>() : nullptr)
+	{
+		Noise->OnNoise.RemoveAll(this);
+		Noise->OnNoise.AddUObject(this, &ACSHurgador::Hear);
+	}
+}
+
+void ACSHurgador::Hear(const FVector& Where, float Radius, AActor* Source)
+{
+	if (Source != this && FVector::Dist2D(Where, GetActorLocation()) <= Radius)
+	{
+		const bool bFollows = HeardFor > 0.f && HeardFrom == Source && HeardAge > 0.05f && HeardAge <= SameStride;
+		HeardDrift = bFollows ? ((Where - HeardAt) / HeardAge).GetClampedToMaxSize2D(FastestPrey) : FVector::ZeroVector;
+		HeardDrift.Z = 0.f;
+		HeardAt = Where;
+		HeardFrom = Source;
+		HeardAge = 0.f;
+		HeardFor = NoiseMemory;
+	}
+}
+
+FVector ACSHurgador::HeardSpot() const
+{
+	// Mientras siga sonando, apunta adonde estará cuando llegue el garfio; si calla, adonde sonó por última vez
+	constexpr float Lead = FHurgadorMind::WindTime - FHurgadorMind::AimLock + FHurgadorMind::StrikeTime;
+	return HeardAge <= SameStride ? HeardAt + HeardDrift * (HeardAge + Lead) : HeardAt;
+}
+
 void ACSHurgador::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// La piel la sigue; un ruido solo le dice dónde sonó
 	const APawn* Prey = Sensed();
-	Mind.Tick(DeltaSeconds, Prey != nullptr,
-		Prey ? GetActorTransform().InverseTransformPosition(Prey->GetActorLocation()) : FVector::ZeroVector);
+	HeardFor = FMath::Max(HeardFor - DeltaSeconds, 0.f);
+	HeardAge += DeltaSeconds;
+	const bool bNotices = Prey || HeardFor > 0.f;
+	Mind.Tick(DeltaSeconds, bNotices,
+		bNotices ? GetActorTransform().InverseTransformPosition(Prey ? Prey->GetActorLocation() : HeardSpot()) : FVector::ZeroVector);
 	ShakeClock += DeltaSeconds;
 	ApplyPose();
 	ShakeGround();
@@ -167,7 +205,7 @@ void ACSHurgador::ApplyPose()
 		const FQuat Hand = Along(Arm.Aim, Arm.Up);
 		Set(ArmPieces[Index * 4 + 2], Wrist, Hand);
 		// La pinza, abierta: aún no agarra
-		Set(ArmPieces[Index * 4 + 3], Wrist + Hand.RotateVector(PincerAt), Hand * FQuat(FVector::RightVector, FMath::DegreesToRadians(40.f)));
+		Set(ArmPieces[Index * 4 + 3], Wrist + Hand.RotateVector(HurgadorShape::PincerAt), Hand * FQuat(FVector::RightVector, FMath::DegreesToRadians(40.f)));
 	}
 
 	const FHurgadorHead& Head = Pose.Head;
@@ -176,11 +214,11 @@ void ACSHurgador::ApplyPose()
 		const FVector From = Head.NeckPoint(float(Index) / NeckPieces.Num());
 		const FVector To = Head.NeckPoint(float(Index + 1) / NeckPieces.Num());
 		const float Girth = 1.f - 0.02f * Index;
-		Set(NeckPieces[Index], From, Along(To - From, Head.Up), FVector(FVector::Dist(From, To) / NeckLength, Girth, Girth));
+		Set(NeckPieces[Index], From, Along(To - From, Head.Up), FVector(FVector::Dist(From, To) / HurgadorShape::NeckLength, Girth, Girth));
 	}
 	const FQuat Face = Along(Head.Look, Head.Up);
 	Set(HeadPiece, Head.At, Face);
-	Set(JawPiece, Head.At + Face.RotateVector(JawAt), Face * FQuat(FVector::RightVector, FMath::DegreesToRadians(Head.Gape)));
+	Set(JawPiece, Head.At + Face.RotateVector(HurgadorShape::JawAt), Face * FQuat(FVector::RightVector, FMath::DegreesToRadians(Head.Gape)));
 }
 
 void ACSHurgador::ShakeGround()

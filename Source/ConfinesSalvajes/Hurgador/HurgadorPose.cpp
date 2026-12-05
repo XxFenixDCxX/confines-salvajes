@@ -2,8 +2,6 @@
 
 #include "Hurgador/HurgadorPose.h"
 
-using namespace HurgadorShape;
-
 namespace
 {
 	/** Cada mano tantea cada tanto, alternándose, y tarda esto en cambiar de sitio (s) */
@@ -80,18 +78,18 @@ namespace
 
 FVector HurgadorShape::Teardrop(float T, float Scale)
 {
-	const float X = FMath::Cos(T) * Length * 0.5f;
-	const float Y = -FMath::Sin(T) * FMath::Sin(T * 0.5f) * (Width * 0.5f) / 0.7698f;
+	const float X = FMath::Cos(T) * HurgadorShape::Length * 0.5f;
+	const float Y = -FMath::Sin(T) * FMath::Sin(T * 0.5f) * (HurgadorShape::Width * 0.5f) / 0.7698f;
 	return FVector(X * Scale, Y * Scale, 0.f);
 }
 
 void FHurgadorArm::Solve(FVector& Elbow, FVector& Reached) const
 {
 	const FVector Line = Wrist - Shoulder;
-	const float Distance = FMath::Clamp(Line.Size(), FMath::Abs(Upper - Fore) + 1.f, Upper + Fore - 0.1f);
+	const float Distance = FMath::Clamp(Line.Size(), FMath::Abs(HurgadorShape::Upper - HurgadorShape::Fore) + 1.f, HurgadorShape::Upper + HurgadorShape::Fore - 0.1f);
 	const FVector Axis = Line.GetSafeNormal();
-	const float Along = (Upper * Upper - Fore * Fore + Distance * Distance) / (2.f * Distance);
-	const float Out = FMath::Sqrt(FMath::Max(0.f, Upper * Upper - Along * Along));
+	const float Along = (HurgadorShape::Upper * HurgadorShape::Upper - HurgadorShape::Fore * HurgadorShape::Fore + Distance * Distance) / (2.f * Distance);
+	const float Out = FMath::Sqrt(FMath::Max(0.f, HurgadorShape::Upper * HurgadorShape::Upper - Along * Along));
 	const FVector Side = (Pole - Axis * FVector::DotProduct(Pole, Axis)).GetSafeNormal();
 	Elbow = Shoulder + Axis * Along + Side * Out;
 	Reached = Shoulder + Axis * Distance;
@@ -113,11 +111,11 @@ void FHurgadorArm::HandPoints(TArray<TPair<FVector, float>>& Points) const
 		Add(FVector(9.f, 10.2f * Side, -1.8f), 1.6f);
 		Add(FVector(14.5f, 10.6f * Side, -6.3f), 0.3f);
 	}
-	Add(FVector(CurlX * 0.5f, 0.f, 0.6f), 5.4f);
+	Add(FVector(HurgadorShape::CurlX * 0.5f, 0.f, 0.6f), 5.4f);
 	for (int32 Index = 0; Index <= 12; ++Index)
 	{
 		const float Angle = FMath::DegreesToRadians(232.f * Index / 12.f);
-		Add(FVector(CurlX + Curl * FMath::Sin(Angle), 0.f, -Curl + Curl * FMath::Cos(Angle)),
+		Add(FVector(HurgadorShape::CurlX + HurgadorShape::Curl * FMath::Sin(Angle), 0.f, -HurgadorShape::Curl + HurgadorShape::Curl * FMath::Cos(Angle)),
 			5.2f - 4.9f * FMath::Pow(Index / 12.f, 1.5f));
 	}
 }
@@ -216,7 +214,7 @@ bool FHurgadorMind::IsHandLifted(int32 Index) const
 	{
 		return false;
 	}
-	const float Cycle = Time - TapPeriod * (0.35f + 0.5f * Index);
+	const float Cycle = ProbeClock - TapPeriod * (0.35f + 0.5f * Index);
 	return Cycle >= 0.f && FMath::Fmod(Cycle, TapPeriod) < TapTime;
 }
 
@@ -238,13 +236,13 @@ FHurgadorPose FHurgadorMind::Probe(float DeltaSeconds)
 	FHurgadorPose Out = RestPose();
 
 	// La cabeza barre el suelo hacia donde nota la piel y baja a olerlo
-	const float Wake = Ease(Time / 0.8f);
-	const float Sweep = Yaw + Wake * (7.f * FMath::Sin(Time * 1.15f) + 3.f * FMath::Sin(Time * 2.7f));
-	const float Sniff = Wake * FMath::Pow(FMath::Max(0.f, FMath::Sin(Time * 2.2f)), 3.f);
+	const float Wake = Ease(ProbeClock / 0.8f);
+	const float Sweep = Yaw + Wake * (7.f * FMath::Sin(ProbeClock * 1.15f) + 3.f * FMath::Sin(ProbeClock * 2.7f));
+	const float Sniff = Wake * FMath::Pow(FMath::Max(0.f, FMath::Sin(ProbeClock * 2.2f)), 3.f);
 
 	for (int32 Index = 0; Index < 2; ++Index)
 	{
-		const float Cycle = Time - TapPeriod * (0.35f + 0.5f * Index);
+		const float Cycle = ProbeClock - TapPeriod * (0.35f + 0.5f * Index);
 		if (Cycle < 0.f)
 		{
 			Out.Arm[Index] = Placed(Index, To[Index]);
@@ -283,7 +281,7 @@ FHurgadorPose FHurgadorMind::Probe(float DeltaSeconds)
 		Out.Arm[Index].Pole = (Out.Arm[Index].Pole + FVector(0.f, 1.2f * Side, 0.15f) * Room).GetSafeNormal();
 	}
 
-	const float Quiver = Sniff * FMath::Sin(Time * 31.f);
+	const float Quiver = Sniff * FMath::Sin(ProbeClock * 31.f);
 	const FRotator Turn(0.f, Sweep, 0.f);
 	const auto Around = [&](const FVector& Point)
 	{
@@ -293,13 +291,91 @@ FHurgadorPose FHurgadorMind::Probe(float DeltaSeconds)
 	Out.Head.At = Around(Out.Head.At + FVector(4.f * Sniff, 0.8f * Quiver, -8.f * Sniff));
 	Out.Head.Look = Turn.RotateVector(Out.Head.Look + FVector(0.f, 0.02f * Quiver, -0.03f * Sniff)).GetSafeNormal();
 	// Al bajar a oler cierra la boca: la mandíbula no toca el suelo
-	Out.Head.Gape = 14.f + Wake * 5.f * FMath::Sin(Time * 3.1f) - 9.f * Sniff + 2.f * Quiver;
+	Out.Head.Gape = 14.f + Wake * 5.f * FMath::Sin(ProbeClock * 3.1f) - 9.f * Sniff + 2.f * Quiver;
 	return Out;
+}
+
+bool FHurgadorMind::CanReach(const FVector& Target)
+{
+	const float Distance = Target.Size2D();
+	return Distance >= NearReach && Distance <= FarReach
+		&& FMath::Abs(FMath::RadiansToDegrees(FMath::Atan2(Target.Y, Target.X))) <= ReachArc;
+}
+
+FHurgadorArm FHurgadorMind::StrikeArm(int32 Index, const FVector& Target)
+{
+	const float Side = Index ? 1.f : -1.f;
+	FHurgadorArm Arm;
+	// El hombro se lanza detrás de la mano
+	Arm.Shoulder = FVector(14.f, 26.f * Side, 16.f);
+	const FVector Along = (Target - Arm.Shoulder).GetSafeNormal2D();
+	const FVector Right(-Along.Y, Along.X, 0.f);
+	// El garfio tumbado, con el lomo hacia fuera: se cierra hacia dentro alrededor del tobillo
+	Arm.Aim = Along;
+	Arm.Up = Right * Side;
+	Arm.Wrist = FVector(Target.X, Target.Y, AnkleHeight) - Along * HurgadorShape::CurlX + Arm.Up * HurgadorShape::Curl;
+	Arm.Pole = FVector(0.f, 0.3f * Side, 1.f).GetSafeNormal();
+	return Arm;
+}
+
+FVector FHurgadorMind::HookCentre(const FHurgadorArm& Arm)
+{
+	FVector Elbow, Wrist;
+	Arm.Solve(Elbow, Wrist);
+	return Wrist + FRotationMatrix::MakeFromXZ(Arm.Aim, Arm.Up).ToQuat().RotateVector(FVector(HurgadorShape::CurlX, 0.f, -HurgadorShape::Curl));
+}
+
+FHurgadorPose FHurgadorMind::WoundPose() const
+{
+	const float Side = Striker ? 1.f : -1.f;
+	FHurgadorPose Out = RestPose();
+	// La otra mano, posada en su sitio
+	Out.Arm[1 - Striker] = Placed(1 - Striker, To[1 - Striker]);
+	const FVector Along = AimAt.GetSafeNormal2D();
+	FHurgadorArm& Arm = Out.Arm[Striker];
+	Arm.Shoulder = FVector(-14.f, 30.f * Side, 4.f);
+	// Muy en alto y abierto, con el garfio bien a la vista
+	Arm.Wrist = Arm.Shoulder + Along * 45.f + FVector(0.f, 62.f * Side, 165.f);
+	Arm.Pole = FVector(-1.f, 0.5f * Side, 0.1f).GetSafeNormal();
+	Arm.Aim = (Along * 0.75f + FVector(0.f, 0.f, 0.65f)).GetSafeNormal();
+	Arm.Up = FVector(-Along.Y * Side * 0.4f - Along.X * 0.5f, Along.X * Side * 0.4f - Along.Y * 0.5f, 0.75f).GetSafeNormal();
+
+	// La cabeza se echa atrás, se aparta del brazo y mira fijo
+	const FRotator Facing(0.f, FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(AimAt.Y, AimAt.X)) * 0.4f, -15.f, 15.f), 0.f);
+	const auto Around = [&](const FVector& Point)
+	{
+		return Out.Head.Root + Facing.RotateVector(Point - Out.Head.Root);
+	};
+	Out.Head.Bend = Around(Out.Head.Bend + FVector(-8.f, 0.f, 6.f));
+	Out.Head.At = Around(Out.Head.At + FVector(-14.f, -8.f * Side, 12.f));
+	Out.Head.Look = Facing.RotateVector(FVector(0.92f, 0.f, -0.38f)).GetSafeNormal();
+	Out.Head.Gape = 28.f;
+	return Out;
+}
+
+FHurgadorPose FHurgadorMind::StruckPose() const
+{
+	FHurgadorPose Out = WoundPose();
+	Out.Arm[Striker] = StrikeArm(Striker, AimAt);
+	const FVector Along = AimAt.GetSafeNormal2D();
+	Out.Head.At += Along * 22.f - FVector(0.f, 0.f, 10.f);
+	Out.Head.Bend += Along * 8.f;
+	Out.Head.Gape = 9.f;
+	return Out;
+}
+
+void FHurgadorMind::BeginStrike(const FVector& Target)
+{
+	LeftFrom = Pose;
+	AimAt = FVector(Target.X, Target.Y, 0.f);
+	Striker = AimAt.Y > 0.f ? 1 : 0;
+	SetState(EHurgadorState::Winding);
 }
 
 void FHurgadorMind::Tick(float DeltaSeconds, bool bSensed, const FVector& Target)
 {
 	Time += DeltaSeconds;
+	bStruck = false;
 	Lost = bSensed ? 0.f : Lost + DeltaSeconds;
 	const float Wanted = bSensed
 		? FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(Target.Y, Target.X)), -MaxYaw, MaxYaw) : Yaw;
@@ -333,6 +409,8 @@ void FHurgadorMind::Tick(float DeltaSeconds, bool bSensed, const FVector& Target
 		if (Time >= EmergeTime)
 		{
 			Yaw = 0.f;
+			ProbeClock = 0.f;
+			SinceStrike = StrikePause - 0.4f;
 			for (int32 Index = 0; Index < 2; ++Index)
 			{
 				From[Index] = To[Index] = FSpot();
@@ -345,13 +423,92 @@ void FHurgadorMind::Tick(float DeltaSeconds, bool bSensed, const FVector& Target
 	case EHurgadorState::Probing:
 		Shake = 0.f;
 		Yaw = FMath::FInterpTo(Yaw, Wanted, DeltaSeconds, 2.2f);
+		ProbeClock += DeltaSeconds;
+		SinceStrike += DeltaSeconds;
 		Pose = Probe(DeltaSeconds);
 		if (Lost >= Patience)
 		{
 			LeftFrom = Pose;
 			SetState(EHurgadorState::Retreating);
 		}
+		else if (bSensed && SinceStrike >= StrikePause && CanReach(Target))
+		{
+			BeginStrike(Target);
+		}
 		break;
+
+	case EHurgadorState::Winding:
+	{
+		Shake = 0.f;
+		if (bSensed && Time <= AimLock && CanReach(Target))
+		{
+			AimAt = FVector(Target.X, Target.Y, 0.f);
+		}
+		// Sube el brazo y lo sostiene temblando
+		const FHurgadorPose Wound = WoundPose();
+		const float Up = Ease(Time / 0.45f);
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			Pose.Arm[Index] = Mix(LeftFrom.Arm[Index], Wound.Arm[Index], Up);
+		}
+		Pose.Head = Mix(LeftFrom.Head, Wound.Head, Up);
+		// Sube por fuera, sin recogerse contra la cabeza
+		Pose.Arm[Striker].Wrist += FVector(0.f, (Striker ? 70.f : -70.f), 30.f) * FMath::Sin(PI * Up);
+		Pose.Arm[Striker].Wrist.Z += 1.8f * Up * FMath::Sin(Time * 47.f);
+		if (Time >= WindTime)
+		{
+			LeftFrom = Pose;
+			SetState(EHurgadorState::Striking);
+		}
+		break;
+	}
+
+	case EHurgadorState::Striking:
+	{
+		const float Part = FMath::Clamp(Time / StrikeTime, 0.f, 1.f);
+		// Sale cada vez más deprisa y abriéndose: llega de lado
+		const float Fly = FMath::Pow(Part, 1.6f);
+		const FHurgadorPose Down = StruckPose();
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			Pose.Arm[Index] = Mix(LeftFrom.Arm[Index], Down.Arm[Index], Fly);
+		}
+		Pose.Arm[Striker].Wrist.Y += (Striker ? 34.f : -34.f) * FMath::Sin(PI * Fly);
+		Pose.Head = Mix(LeftFrom.Head, Down.Head, Fly);
+		if (Part >= 1.f)
+		{
+			bStruck = true;
+			LeftFrom = Pose;
+			ProbeClock = 0.f;
+			for (int32 Index = 0; Index < 2; ++Index)
+			{
+				From[Index] = To[Index];
+				Step[Index] = 0;
+			}
+			SetState(EHurgadorState::Recovering);
+		}
+		break;
+	}
+
+	case EHurgadorState::Recovering:
+	{
+		Shake = 0.f;
+		// Un instante clavado y vuelve por el aire a su sitio
+		const float Back = Ease((Time - 0.2f) / (RecoverTime - 0.2f));
+		const FHurgadorPose Home = Probe(0.f);
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			Pose.Arm[Index] = Mix(LeftFrom.Arm[Index], Home.Arm[Index], Back);
+		}
+		Pose.Arm[Striker].Wrist.Z += 45.f * FMath::Sin(PI * Back);
+		Pose.Head = Mix(LeftFrom.Head, Home.Head, Back);
+		if (Time >= RecoverTime)
+		{
+			SinceStrike = 0.f;
+			SetState(EHurgadorState::Probing);
+		}
+		break;
+	}
 
 	case EHurgadorState::Retreating:
 	{

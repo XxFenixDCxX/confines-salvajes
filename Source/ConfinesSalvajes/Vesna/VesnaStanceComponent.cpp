@@ -18,6 +18,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Combat/CSHealthComponent.h"
+#include "Combat/CSNoise.h"
 #include "Vesna/VesnaAnimInstance.h"
 #include "Vesna/VesnaBolt.h"
 #include "Vesna/VesnaSword.h"
@@ -118,6 +119,34 @@ void UVesnaStanceComponent::BeginPlay()
 	ApplySpeed();
 }
 
+void UVesnaStanceComponent::UpdateNoise(float DeltaTime)
+{
+	ACharacter* Character = Cast<ACharacter>(GetOwner());
+	if (!Character)
+	{
+		return;
+	}
+	const FVector Feet = Character->GetActorLocation() - FVector(0.f, 0.f, Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	const UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
+	if (Movement->IsFalling())
+	{
+		FallSpeed = FMath::Max(0.f, -static_cast<float>(Movement->Velocity.Z));
+		return;
+	}
+	if (FallSpeed > 150.f)
+	{
+		UCSNoiseSubsystem::Make(Character, Feet, LandNoise);
+	}
+	FallSpeed = 0.f;
+
+	StepNoiseIn = FMath::Max(StepNoiseIn - DeltaTime, 0.f);
+	if (IsRunning() && Movement->Velocity.Size2D() > CrutchWalkSpeed * 1.3f && StepNoiseIn <= 0.f)
+	{
+		StepNoiseIn = 0.35f;
+		UCSNoiseSubsystem::Make(Character, Feet, RunNoise);
+	}
+}
+
 void UVesnaStanceComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -128,6 +157,7 @@ void UVesnaStanceComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	UpdateHurt(DeltaTime);
 	UpdateCombat(DeltaTime);
 	UpdatePosture(DeltaTime);
+	UpdateNoise(DeltaTime);
 	// Hasta que no recupera la muleta no puede correr
 	ApplySpeed();
 }
@@ -241,6 +271,7 @@ void UVesnaStanceComponent::TraceBlade()
 		const FVector Direction = (Hit.ImpactPoint - Character->GetActorLocation()).GetSafeNormal2D();
 		UGameplayStatics::ApplyPointDamage(Hit.GetActor(), Damage, Direction, Hit, Character->GetController(), Character, nullptr);
 	}
+	UCSNoiseSubsystem::Make(Character, Hit.ImpactPoint, HitNoise);
 	Combat.Impact(Free);
 	LastBlade.Reset();
 }
@@ -545,7 +576,11 @@ void UVesnaStanceComponent::ShootBolt()
 			Direction = Wanted;
 		}
 	}
-	AVesnaBolt::Shoot(*Character, BoltMesh.LoadSynchronous(), From, Direction * BoltSpeed, BoltDamage);
+	if (AVesnaBolt* Bolt = AVesnaBolt::Shoot(*Character, BoltMesh.LoadSynchronous(), From, Direction * BoltSpeed, BoltDamage))
+	{
+		Bolt->ImpactNoise = HitNoise;
+	}
+	UCSNoiseSubsystem::Make(Character, From, ShotNoise);
 	// El de la ballesta ya es el que vuela: que no se vean dos este fotograma
 	if (BoltProp)
 	{

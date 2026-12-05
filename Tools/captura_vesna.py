@@ -61,8 +61,10 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 	if (F == 55) { Start = C->GetActorLocation(); Face = C->GetActorRotation(); }
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaHurgador")))
 	{
-		// El Hurgador creado al vuelo: Vesna calzada, luego descalza (la etiqueta), se mueve y se va
+		// El Hurgador creado al vuelo: Vesna calzada, luego descalza (la etiqueta), se mueve y se va.
+		// Con -VesnaOido va calzada: anda sin ruido, corre, salta, y se aparta cuando le lanza el garfio
 		static ACSHurgador* H = nullptr;
+		const bool bHear = FParse::Param(FCommandLine::Get(), TEXT("VesnaOido"));
 		const FVector Den(-700.f, 200.f, 0.f);
 		if (F == 55)
 		{
@@ -72,17 +74,43 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 		}
 		if (F < 56) return;
 		AConfinesSalvajesCharacter* V = Cast<AConfinesSalvajesCharacter>(C);
-		if (F == 90) C->Tags.Add(ACSHurgador::BareSkinTag);
-		if (F >= 330 && F < 370) C->AddMovementInput(FVector(0.f, 1.f, 0.f), 1.f);
-		if (F >= 450 && F < 530) C->AddMovementInput(FVector(0.f, -1.f, 0.f), 1.f);
-		if (F == 620) C->Tags.Remove(ACSHurgador::BareSkinTag);
+		if (!bHear)
+		{
+			if (F == 90) C->Tags.Add(ACSHurgador::BareSkinTag);
+			if (F >= 330 && F < 370) C->AddMovementInput(FVector(0.f, 1.f, 0.f), 1.f);
+			if (F >= 450 && F < 530) C->AddMovementInput(FVector(0.f, -1.f, 0.f), 1.f);
+			if (F == 620) C->Tags.Remove(ACSHurgador::BareSkinTag);
+		}
+		else
+		{
+			if (F == 56) C->SetActorLocationAndRotation(Den + FVector(190.f, -600.f, Start.Z), FRotator(0.f, 90.f, 0.f));
+			if (F == 56) PC->SetControlRotation(FRotator(0.f, 90.f, 0.f));
+			// Andando, sin ruido
+			if (F >= 70 && F < 140) C->AddMovementInput(FVector(0.f, 1.f, 0.f), 1.f);
+			// Corre y se para delante
+			if (F == 160) Stance->SetWantsToRun(true);
+			if (F >= 160 && F < 190) C->AddMovementInput(FVector(0.f, 1.f, 0.f), 1.f);
+			if (F == 190) Stance->SetWantsToRun(false);
+			// Se aparta andando mientras asoma
+			if (F >= 272 && F < 306) C->AddMovementInput(FVector(1.f, 0.f, 0.f), 1.f);
+			// Vuelve en silencio, salta y se vuelve a apartar
+			if (F >= 345 && F < 379) C->AddMovementInput(FVector(-1.f, 0.f, 0.f), 1.f);
+			if (F == 392) C->Jump();
+			if (F >= 425 && F < 475) C->AddMovementInput(FVector(1.f, 0.f, 0.f), 1.f);
+			if (H && H->GetMind().HasStruck())
+			{
+				const FVector Hook = Den + FHurgadorMind::HookCentre(H->GetMind().GetPose().Arm[H->GetMind().GetStrikingArm()]);
+				UE_LOG(LogTemp, Warning, TEXT("HURGADOR %d lanza a %s, Vesna a %.0f cm"), F, *(Hook - Den).ToCompactString(), FVector::Dist2D(Hook, C->GetActorLocation()));
+			}
+			if (F % 15 == 0) UE_LOG(LogTemp, Warning, TEXT("HURGADOR %d Vesna %s"), F, *(C->GetActorLocation() - Den).ToCompactString());
+		}
 		const bool bClose = FParse::Param(FCommandLine::Get(), TEXT("VesnaCerca"));
 		const bool bSide = FParse::Param(FCommandLine::Get(), TEXT("VesnaLado"));
 		const bool bTop = FParse::Param(FCommandLine::Get(), TEXT("VesnaCenital"));
 		FVector Look = Den + FVector(bClose ? 10.f : 120.f, 0.f, bClose ? 40.f : 30.f);
 		FVector From = bSide ? FVector(0.02f, -1.f, 0.12f) : bTop ? FVector(0.12f, -0.05f, 1.f)
 			: bClose ? FVector(0.72f, -0.62f, 0.33f) : FVector(0.42f, -0.8f, 0.52f);
-		const float Distance = bClose ? 560.f : bTop ? 1150.f : 1250.f;
+		const float Distance = bClose ? 560.f : bTop ? 1150.f : bHear ? 1650.f : 1250.f;
 		if (F == 56)
 		{
 			UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
@@ -103,7 +131,7 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 			UE_LOG(LogTemp, Warning, TEXT("HURGADOR %d estado %d"), F, int32(Last));
 		}
 		if (F >= 70) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
-		if (F > (bClose || bSide || bTop ? 440 : 765)) FPlatformMisc::RequestExit(false);
+		if (F > (bHear ? 720 : bClose || bSide || bTop ? 440 : 765)) FPlatformMisc::RequestExit(false);
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaAtaque")))

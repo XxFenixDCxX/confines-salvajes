@@ -189,6 +189,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Daño", meta = (ClampMin = 0))
 	float BoltDamage = 35.f;
 
+	/** Hasta dónde se oye cada cosa que hace (cm). Andando y agachada no hace ruido */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Ruido", meta = (ClampMin = 0))
+	float RunNoise = 450.f;
+
+	/** Al caer de un salto o de un desnivel */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Ruido", meta = (ClampMin = 0))
+	float LandNoise = 500.f;
+
+	/** La cuerda de la ballesta */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Ruido", meta = (ClampMin = 0))
+	float ShotNoise = 300.f;
+
+	/** La espada o el virote contra algo: suena donde pega */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Ruido", meta = (ClampMin = 0))
+	float HitNoise = 400.f;
+
 	/** Velocidad avanzando agachada (cm/s) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Velocidad", meta = (ClampMin = 0))
 	float CrouchSpeed = 55.f;
@@ -266,6 +282,8 @@ private:
 	/** Hacia dónde mira: hacia donde anda, hacia la cámara (apuntando) o hacia ningún lado (encajando un golpe) */
 	void ApplyFacing();
 	void UpdateHurt(float DeltaTime);
+	/** Las zancadas corriendo y los golpes contra el suelo */
+	void UpdateNoise(float DeltaTime);
 	void HandleDamaged(float Damage, const FVector& Direction) { Flinch(Direction); }
 	void CreateParts(const TArray<TSoftObjectPtr<USkeletalMesh>>& Meshes, TArray<TObjectPtr<USkeletalMeshComponent>>& Out);
 	void UpdateProps();
@@ -308,6 +326,9 @@ private:
 
 	bool bWantsToRun = false;
 	bool bLocked = false;
+	/** Cuánto falta para que suene la siguiente zancada, y a qué velocidad venía cayendo */
+	float StepNoiseIn = 0.f;
+	float FallSpeed = 0.f;
 
 	FVesnaHurt Hurt;
 	bool bCrutchLoose = false;

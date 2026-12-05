@@ -100,6 +100,11 @@ reaparece en el último punto de control.
 - Modelo **propio, por script en Blender**. Animación por código (hay que animar a Vesna
   arrastrada y levantándose).
 - Orden: primero el Hurgador en `Lvl_Pruebas`, aprobado por partes en vídeo; después el nivel.
+- **Oído** (decidido, 2026-12-05), para que no sea pasivo: descalza la localiza fácil y va a por
+  ella; calzada, si hace mucho ruido cerca, sale y también la atrapa.
+- **Agarre** (decidido, 2026-12-05): Vesna no suelta la muleta; golpea el brazo con lo que lleve
+  (espada: tres tajos; ballesta cargada: un virote; solo muleta: con la muleta) y se levanta
+  apoyándose en ella.
 
 ### Modelo (aprobado en renders, 2026-12-05)
 - `Tools/modelar_hurgador.py` (Blender) genera la madriguera y siete piezas rígidas: brazo y
@@ -116,6 +121,17 @@ reaparece en el último punto de control.
   asoma en 2,4 s (brazos y después cabeza) y tantea; 2,5 s sin rastro y se recoge en 1,8 s.
 - Al tantear solo elige sitio para una mano cuando la levanta; posada no se desliza.
 - Todavía no agarra, no choca con nada y no está puesto en ningún nivel.
+
+### Oído y lanzamiento del garfio (aprobado en vídeo, 2026-12-05)
+- Ruidos por `Combat/CSNoise`. Radios (editables en `UVesnaStanceComponent`): caer 5 m, correr
+  4,5 m, golpe de espada o virote 4 m (suena donde pega), cuerda de la ballesta 3 m. Andar y
+  agachada no suenan.
+- La piel la sigue; un ruido solo da el sitio. Si los ruidos vienen seguidos, se adelanta a la
+  trayectoria. Sigue pendiente 5,5 s.
+- Lanzamiento: 0,8 s de aviso con el brazo en alto (desde 0,45 s ya no corrige), 0,24 s de
+  vuelo y 0,9 s de recogida; 1,4 s entre uno y otro. Alcance: 55º a cada lado del frente, entre
+  1,3 y 2,35 m del centro. Test `ConfinesSalvajes.Hurgador.Lanzar`.
+- En vídeo solo se han visto los ruidos de correr y caer; los de las armas, sin probar en juego.
 - El test no cuenta los surcos: algún garfio puede hundirse unos centímetros en sus crestas.
 
 ## 3. Hondoval en bloques

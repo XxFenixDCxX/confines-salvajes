@@ -79,6 +79,11 @@ enum class EHurgadorState : uint8
 	Emerging,
 	/** Asomado, tanteando */
 	Probing,
+	/** Brazo en alto: el aviso antes de lanzar el garfio */
+	Winding,
+	Striking,
+	/** Recoge el brazo del lanzamiento */
+	Recovering,
 	Retreating
 };
 
@@ -92,6 +97,33 @@ struct CONFINESSALVAJES_API FHurgadorMind
 	static constexpr float Patience = 2.5f;
 	/** Cuánto gira la cabeza hacia lo que busca (grados) */
 	static constexpr float MaxYaw = 34.f;
+
+	/** El aviso, el lanzamiento y la recogida (s) */
+	static constexpr float WindTime = 0.8f;
+	static constexpr float StrikeTime = 0.24f;
+	static constexpr float RecoverTime = 0.9f;
+	/** A mitad del aviso deja de seguir: a partir de ahí se puede esquivar */
+	static constexpr float AimLock = 0.45f;
+	/** Entre un lanzamiento y el siguiente, tanteando (s) */
+	static constexpr float StrikePause = 1.4f;
+	/** Alcance: entre qué distancias del centro y a cuántos grados del frente */
+	static constexpr float NearReach = 130.f;
+	static constexpr float FarReach = 235.f;
+	static constexpr float ReachArc = 55.f;
+	/** Altura a la que engancha el tobillo */
+	static constexpr float AnkleHeight = 13.f;
+
+	static bool CanReach(const FVector& Target);
+	/** El brazo estirado con el hueco del garfio rodeando Target */
+	static FHurgadorArm StrikeArm(int32 Index, const FVector& Target);
+	/** El centro del hueco del garfio */
+	static FVector HookCentre(const FHurgadorArm& Arm);
+
+	/** El lanzamiento ha llegado en el último Tick */
+	bool HasStruck() const { return bStruck; }
+	/** Dónde apunta el lanzamiento en curso (en el suelo) y con qué brazo */
+	FVector GetAim() const { return AimAt; }
+	int32 GetStrikingArm() const { return Striker; }
 
 	FHurgadorMind();
 
@@ -121,6 +153,11 @@ private:
 	void SetState(EHurgadorState NewState);
 	FHurgadorPose Emerge(float Elapsed) const;
 	FHurgadorPose Probe(float DeltaSeconds);
+	/** La postura con el brazo en alto, apuntando */
+	FHurgadorPose WoundPose() const;
+	FHurgadorPose StruckPose() const;
+	/** Deja de tantear para lanzar el garfio */
+	void BeginStrike(const FVector& Target);
 	static FHurgadorArm Placed(int32 Index, const FSpot& Spot);
 
 	EHurgadorState State = EHurgadorState::Hidden;
@@ -130,6 +167,12 @@ private:
 	float Shake = 0.f;
 	float Lost = 0.f;
 	float Yaw = 0.f;
+	/** Reloj del tanteo y cuánto lleva sin lanzar */
+	float ProbeClock = 0.f;
+	float SinceStrike = 0.f;
+	FVector AimAt = FVector::ZeroVector;
+	int32 Striker = 0;
+	bool bStruck = false;
 	FSpot From[2];
 	FSpot To[2];
 	int32 Step[2] = { 0, 0 };

@@ -1,6 +1,7 @@
 // Confines Salvajes
 
 #include "Vesna/VesnaBolt.h"
+#include "Combat/CSNoise.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -117,6 +118,7 @@ void AVesnaBolt::Tick(float DeltaSeconds)
 		}
 		SetActorLocationAndRotation(Hit.ImpactPoint - Set * (Length - Depth), Facing(Set));
 		Velocity = FVector::ZeroVector;
+		UCSNoiseSubsystem::Make(this, Hit.ImpactPoint, ImpactNoise);
 		if (UPrimitiveComponent* Struck = Hit.GetComponent())
 		{
 			AttachToComponent(Struck, FAttachmentTransformRules::KeepWorldTransform, Hit.BoneName);

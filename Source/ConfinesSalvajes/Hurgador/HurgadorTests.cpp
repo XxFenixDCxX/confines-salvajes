@@ -5,13 +5,12 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Combat/CSNoise.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Hurgador/CSHurgador.h"
 #include "Hurgador/HurgadorPose.h"
-
-using namespace HurgadorShape;
 
 namespace
 {
@@ -23,7 +22,7 @@ namespace
 			TArray<FVector2D> Out;
 			for (int32 Index = 0; Index < 180; ++Index)
 			{
-				Out.Add(FVector2D(Teardrop(2.f * PI * Index / 180.f)));
+				Out.Add(FVector2D(HurgadorShape::Teardrop(2.f * PI * Index / 180.f)));
 			}
 			return Out;
 		}();
@@ -47,7 +46,7 @@ namespace
 	float RimAbove(const FVector& Point)
 	{
 		const float Notch = Point.X > 55.f ? FMath::Max(0.f, 1.f - FMath::Abs(Point.Y) / 34.f) : 0.f;
-		return RimHeight * (1.f - 0.8f * Notch);
+		return HurgadorShape::RimHeight * (1.f - 0.8f * Notch);
 	}
 
 	/** Todo el bulto del Hurgador como bolas: centro y radio */
@@ -78,10 +77,92 @@ namespace
 		}
 		for (const float Along : { 14.f, 30.f, 45.f })
 		{
-			Skull.Emplace(Pose.Head.At + Face.RotateVector(JawAt) + Jaw.RotateVector(FVector(Along, 0.f, -3.f)), 5.f);
+			Skull.Emplace(Pose.Head.At + Face.RotateVector(HurgadorShape::JawAt) + Jaw.RotateVector(FVector(Along, 0.f, -3.f)), 5.f);
 		}
 		Out.Append(Skull);
 	}
+
+	/** Lo peor visto en una serie de fotogramas */
+	struct FWorst
+	{
+		float Rim = 0.f, Ground = 0.f, Clash = 0.f, Slide = 0.f, Jump = 0.f;
+		FString RimAt, GroundAt, ClashAt, JumpAt;
+
+		void Look(const FHurgadorPose& Pose, const FString& When)
+		{
+			TArray<TPair<FVector, float>> All, Skull, Limbs[2];
+			Bulk(Pose, All, Skull, Limbs);
+			for (const auto& Ball : All)
+			{
+				const float Out = OutsideDen(Ball.Key);
+				const float Bottom = Ball.Key.Z - Ball.Value;
+				if (Ball.Key.Z + Ball.Value < 0.f)
+				{
+					continue;
+				}
+				// Contra lo que levanta el aro
+				if (Out > -HurgadorShape::RimInner - Ball.Value * 0.5f && Out < HurgadorShape::RimOuter && RimAbove(Ball.Key) - Bottom > Rim)
+				{
+					Rim = RimAbove(Ball.Key) - Bottom;
+					RimAt = FString::Printf(TEXT("%s en %s r %.1f"), *When, *Ball.Key.ToCompactString(), Ball.Value);
+				}
+				// Fuera del aro no se sale ni se entra en la tierra
+				if (Out >= HurgadorShape::RimOuter && -Bottom > Ground)
+				{
+					Ground = -Bottom;
+					GroundAt = FString::Printf(TEXT("%s en %s r %.1f"), *When, *Ball.Key.ToCompactString(), Ball.Value);
+				}
+			}
+			for (int32 Index = 0; Index < 2; ++Index)
+			{
+				for (const auto& Limb : Limbs[Index])
+				{
+					for (const auto& Ball : Skull)
+					{
+						const float Deep = Limb.Value + Ball.Value - FVector::Dist(Limb.Key, Ball.Key);
+						if (Limb.Key.Z > 0.f && Deep > Clash)
+						{
+							Clash = Deep;
+							ClashAt = FString::Printf(TEXT("%s brazo %d en %s"), *When, Index, *Limb.Key.ToCompactString());
+						}
+					}
+				}
+			}
+			// Los dos brazos entre sí
+			for (const auto& Left : Limbs[0])
+			{
+				for (const auto& Right : Limbs[1])
+				{
+					const float Deep = Left.Value + Right.Value - FVector::Dist(Left.Key, Right.Key);
+					if (Left.Key.Z > 0.f && Deep > Clash)
+					{
+						Clash = Deep;
+						ClashAt = FString::Printf(TEXT("%s entre brazos en %s"), *When, *Left.Key.ToCompactString());
+					}
+				}
+			}
+		}
+
+		void Moved(const FHurgadorPose& Last, const FHurgadorPose& Pose, const FString& When)
+		{
+			const float Now = FMath::Max3(FVector::Dist(Pose.Arm[0].Wrist, Last.Arm[0].Wrist),
+				FVector::Dist(Pose.Arm[1].Wrist, Last.Arm[1].Wrist), FVector::Dist(Pose.Head.At, Last.Head.At));
+			if (Now > Jump)
+			{
+				Jump = Now;
+				JumpAt = When;
+			}
+		}
+
+		void Report(FAutomationTestBase& Test, const FString& Case, float MaxJump) const
+		{
+			Test.TestTrue(FString::Printf(TEXT("%s: no se mete en el aro (%.1f cm, %s)"), *Case, Rim, *RimAt), Rim < 4.f);
+			Test.TestTrue(FString::Printf(TEXT("%s: no se mete en el suelo (%.1f cm, %s)"), *Case, Ground, *GroundAt), Ground < 1.f);
+			Test.TestTrue(FString::Printf(TEXT("%s: no se atraviesa a sí mismo (%.1f cm, %s)"), *Case, Clash, *ClashAt), Clash < 2.f);
+			Test.TestTrue(FString::Printf(TEXT("%s: las manos posadas no resbalan (%.2f cm)"), *Case, Slide), Slide < 0.05f);
+			Test.TestTrue(FString::Printf(TEXT("%s: sin saltos entre fotogramas (%.1f cm, %s)"), *Case, Jump, *JumpAt), Jump < MaxJump);
+		}
+	};
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHurgadorMindTest, "ConfinesSalvajes.Hurgador.Asomar",
@@ -116,10 +197,10 @@ bool FHurgadorMindTest::RunTest(const FString& Parameters)
 	{
 		Mind = FHurgadorMind();
 		const FVector Target = FRotator(0.f, Bearing, 0.f).Vector() * 300.f;
-		float Time = 0.f, WorstRim = 0.f, WorstGround = 0.f, WorstClash = 0.f, Slide = 0.f, Jump = 0.f;
-		FString RimAt, GroundAt, ClashAt;
+		float Time = 0.f;
+		FWorst Worst;
 		FHurgadorPose Last = Mind.GetPose();
-		bool bSeen[5] = {};
+		bool bSeen[8] = {};
 		bool bWasDown[2] = {};
 		for (int32 Step = 0; Step < 60 * 22; ++Step, Time += Frame)
 		{
@@ -127,65 +208,27 @@ bool FHurgadorMindTest::RunTest(const FString& Parameters)
 			Mind.Tick(Frame, Time < 14.f, Target);
 			bSeen[int32(Mind.GetState())] = true;
 			const FHurgadorPose& Pose = Mind.GetPose();
-			TArray<TPair<FVector, float>> All, Skull, Limbs[2];
-			Bulk(Pose, All, Skull, Limbs);
 			const FString When = FString::Printf(TEXT("t %.2f estado %d"), Time, int32(Mind.GetState()));
-			for (const auto& Ball : All)
-			{
-				const float Out = OutsideDen(Ball.Key);
-				const float Bottom = Ball.Key.Z - Ball.Value;
-				const float Top = Ball.Key.Z + Ball.Value;
-				if (Top < 0.f)
-				{
-					continue;
-				}
-				// Contra lo que levanta el aro
-				if (Out > -RimInner - Ball.Value * 0.5f && Out < RimOuter && RimAbove(Ball.Key) - Bottom > WorstRim)
-				{
-					WorstRim = RimAbove(Ball.Key) - Bottom;
-					RimAt = FString::Printf(TEXT("%s en %s r %.1f"), *When, *Ball.Key.ToCompactString(), Ball.Value);
-				}
-				// Fuera del aro no se sale ni se entra en la tierra
-				if (Out >= RimOuter && -Bottom > WorstGround)
-				{
-					WorstGround = -Bottom;
-					GroundAt = FString::Printf(TEXT("%s en %s r %.1f"), *When, *Ball.Key.ToCompactString(), Ball.Value);
-				}
-			}
+			Worst.Look(Pose, When);
+			Worst.Moved(Last, Pose, When);
 			for (int32 Index = 0; Index < 2; ++Index)
 			{
-				for (const auto& Limb : Limbs[Index])
-				{
-					for (const auto& Ball : Skull)
-					{
-						const float Deep = Limb.Value + Ball.Value - FVector::Dist(Limb.Key, Ball.Key);
-						if (Limb.Key.Z > 0.f && Deep > WorstClash)
-						{
-							WorstClash = Deep;
-							ClashAt = FString::Printf(TEXT("%s brazo %d en %s"), *When, Index, *Limb.Key.ToCompactString());
-						}
-					}
-				}
 				// Una mano posada no se arrastra
 				const bool bDown = Mind.GetState() == EHurgadorState::Probing && !Mind.IsHandLifted(Index);
 				if (bDown && bWasDown[Index])
 				{
-					Slide = FMath::Max(Slide, FVector::Dist(Pose.Arm[Index].Wrist, Last.Arm[Index].Wrist));
+					Worst.Slide = FMath::Max(Worst.Slide, FVector::Dist(Pose.Arm[Index].Wrist, Last.Arm[Index].Wrist));
 				}
 				bWasDown[Index] = bDown;
-				Jump = FMath::Max(Jump, FVector::Dist(Pose.Arm[Index].Wrist, Last.Arm[Index].Wrist));
 			}
-			Jump = FMath::Max(Jump, FVector::Dist(Pose.Head.At, Last.Head.At));
 			Last = Pose;
 		}
 		const FString Case = FString::Printf(TEXT("A %.0f grados"), Bearing);
-		TestTrue(Case + TEXT(": pasa por todos los estados"), bSeen[1] && bSeen[2] && bSeen[3] && bSeen[4]);
+		TestTrue(Case + TEXT(": asoma, tantea y se recoge"), bSeen[int32(EHurgadorState::Tremor)] && bSeen[int32(EHurgadorState::Emerging)]
+			&& bSeen[int32(EHurgadorState::Probing)] && bSeen[int32(EHurgadorState::Retreating)]);
+		TestTrue(Case + TEXT(": fuera de su alcance no lanza"), !bSeen[int32(EHurgadorState::Winding)]);
 		TestTrue(Case + TEXT(": al perderlo vuelve a ocultarse"), Mind.GetState() == EHurgadorState::Hidden);
-		TestTrue(FString::Printf(TEXT("%s: no se mete en el aro (%.1f cm, %s)"), *Case, WorstRim, *RimAt), WorstRim < 4.f);
-		TestTrue(FString::Printf(TEXT("%s: no se mete en el suelo (%.1f cm, %s)"), *Case, WorstGround, *GroundAt), WorstGround < 1.f);
-		TestTrue(FString::Printf(TEXT("%s: la cabeza no atraviesa los brazos (%.1f cm, %s)"), *Case, WorstClash, *ClashAt), WorstClash < 2.f);
-		TestTrue(FString::Printf(TEXT("%s: las manos posadas no resbalan (%.2f cm)"), *Case, Slide), Slide < 0.05f);
-		TestTrue(FString::Printf(TEXT("%s: sin saltos entre fotogramas (%.1f cm)"), *Case, Jump), Jump < 12.f);
+		Worst.Report(*this, Case, 12.f);
 	}
 	Buried(TEXT("De vuelta"));
 
@@ -211,6 +254,121 @@ bool FHurgadorMindTest::RunTest(const FString& Parameters)
 	Run(6.f);
 	TestTrue(TEXT("Lejos se esconde"), Hurgador->GetMind().GetState() == EHurgadorState::Hidden);
 
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHurgadorStrikeTest, "ConfinesSalvajes.Hurgador.Lanzar",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FHurgadorStrikeTest::RunTest(const FString& Parameters)
+{
+	constexpr float Frame = 1.f / 60.f;
+	// Distancia y rumbo
+	for (const FVector2D& Where : { FVector2D(200, 0), FVector2D(140, 0), FVector2D(232, 20), FVector2D(160, 40), FVector2D(220, -45),
+		FVector2D(135, -20), FVector2D(185, 54), FVector2D(170, -54) })
+	{
+		FHurgadorMind Mind;
+		const FVector Target = FRotator(0.f, Where.Y, 0.f).Vector() * Where.X;
+		const FString Case = FString::Printf(TEXT("A %.0f cm y %.0f grados"), Where.X, Where.Y);
+		FWorst Worst;
+		FHurgadorPose Last = Mind.GetPose();
+		int32 Strikes = 0;
+		float Warned = 0.f, Missed = 0.f;
+		bool bWasDown[2] = {};
+		for (float Time = 0.f; Time < 22.f; Time += Frame)
+		{
+			Mind.Tick(Frame, Time < 14.f, Target);
+			const FHurgadorPose& Pose = Mind.GetPose();
+			const FString When = FString::Printf(TEXT("t %.2f estado %d"), Time, int32(Mind.GetState()));
+			Worst.Look(Pose, When);
+			Worst.Moved(Last, Pose, When);
+			Warned += Mind.GetState() == EHurgadorState::Winding ? Frame : 0.f;
+			if (Mind.HasStruck())
+			{
+				++Strikes;
+				const FVector Hook = FHurgadorMind::HookCentre(Pose.Arm[Mind.GetStrikingArm()]);
+				Missed = FMath::Max(Missed, static_cast<float>(FVector::Dist(Hook, Target + FVector(0.f, 0.f, FHurgadorMind::AnkleHeight))));
+			}
+			for (int32 Index = 0; Index < 2; ++Index)
+			{
+				const bool bDown = Mind.GetState() == EHurgadorState::Probing && !Mind.IsHandLifted(Index);
+				if (bDown && bWasDown[Index])
+				{
+					Worst.Slide = FMath::Max(Worst.Slide, FVector::Dist(Pose.Arm[Index].Wrist, Last.Arm[Index].Wrist));
+				}
+				bWasDown[Index] = bDown;
+			}
+			Last = Pose;
+		}
+		TestTrue(FString::Printf(TEXT("%s: lanza varias veces (%d)"), *Case, Strikes), Strikes >= 2);
+		TestTrue(FString::Printf(TEXT("%s: avisa antes (%.2f s)"), *Case, Warned / FMath::Max(Strikes, 1)), Warned >= Strikes * 0.75f);
+		TestTrue(FString::Printf(TEXT("%s: el garfio llega al tobillo (%.1f cm)"), *Case, Missed), Missed < 6.f);
+		Worst.Report(*this, Case, 32.f);
+	}
+
+	// Pasado el aviso ya no corrige: apartarse sirve
+	FHurgadorMind Mind;
+	const FVector Was(190.f, 20.f, 0.f), Now(170.f, -80.f, 0.f);
+	FVector Landed = FVector::ZeroVector;
+	for (float Time = 0.f; Time < 12.f && Landed.IsZero(); Time += Frame)
+	{
+		const bool bAway = Mind.GetState() == EHurgadorState::Winding && Mind.GetStateTime() > FHurgadorMind::AimLock;
+		Mind.Tick(Frame, true, bAway || Mind.GetState() == EHurgadorState::Striking ? Now : Was);
+		if (Mind.HasStruck())
+		{
+			Landed = FHurgadorMind::HookCentre(Mind.GetPose().Arm[Mind.GetStrikingArm()]);
+		}
+	}
+	TestTrue(FString::Printf(TEXT("Esquivado: cae donde estaba (%s)"), *Landed.ToCompactString()), FVector::Dist2D(Landed, Was) < 6.f);
+
+	// El oído
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	ACSHurgador* Hurgador = World->SpawnActor<ACSHurgador>();
+	ACharacter* Prey = World->SpawnActor<ACharacter>(FVector(300.f, 0.f, 90.f), FRotator::ZeroRotator);
+	bool bThrew = false;
+	const auto Run = [Hurgador, &bThrew](float Seconds)
+	{
+		for (float Time = 0.f; Time < Seconds; Time += 1.f / 30.f)
+		{
+			Hurgador->Tick(1.f / 30.f);
+			bThrew |= Hurgador->GetMind().HasStruck();
+		}
+	};
+	UCSNoiseSubsystem::Make(Prey, FVector(300.f, 0.f, 0.f), 200.f);
+	Run(1.f);
+	TestTrue(TEXT("Un ruido que no le llega no lo despierta"), Hurgador->GetMind().GetState() == EHurgadorState::Hidden);
+	UCSNoiseSubsystem::Make(Prey, FVector(200.f, 30.f, 0.f), 450.f);
+	Run(6.f);
+	TestTrue(TEXT("Un ruido fuerte lo saca y lanza el garfio"), bThrew);
+	TestTrue(TEXT("...a donde sonó, no a quien calla"), FVector::Dist2D(Hurgador->GetMind().GetAim(), FVector(200.f, 30.f, 0.f)) < 1.f);
+	Run(8.f);
+	TestTrue(TEXT("En silencio se vuelve a esconder"), Hurgador->GetMind().GetState() == EHurgadorState::Hidden);
+
+	// A quien corre sin parar se le adelanta: cruza por delante a 200 cm de ida y vuelta
+	float Along = -90.f, Way = 1.f, Closest = BIG_NUMBER, StepIn = 0.f, At = 0.f;
+	for (float Time = 0.f; Time < 20.f; Time += 1.f / 30.f, StepIn -= 1.f / 30.f)
+	{
+		Along += Way * 120.f / 30.f;
+		Way = Along > 120.f ? -1.f : Along < -120.f ? 1.f : Way;
+		if (StepIn <= 0.f)
+		{
+			StepIn = 0.35f;
+			UCSNoiseSubsystem::Make(Prey, FVector(190.f, Along, 0.f), 450.f);
+		}
+		Hurgador->Tick(1.f / 30.f);
+		if (Hurgador->GetMind().HasStruck())
+		{
+			const FVector Hook = FHurgadorMind::HookCentre(Hurgador->GetMind().GetPose().Arm[Hurgador->GetMind().GetStrikingArm()]);
+			Closest = FMath::Min(Closest, static_cast<float>(FVector::Dist2D(Hook, FVector(190.f, Along, 0.f))));
+		}
+	}
+	TestTrue(FString::Printf(TEXT("A quien se mueve haciendo ruido se le adelanta (%.0f cm)"), Closest), Closest < 25.f);
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
 	return true;

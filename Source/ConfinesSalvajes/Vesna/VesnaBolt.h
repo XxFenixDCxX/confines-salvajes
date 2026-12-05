@@ -29,6 +29,9 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Hasta dónde se oye al clavarse (cm) */
+	float ImpactNoise = 0.f;
+
 	bool IsStuck() const { return Velocity.IsZero(); }
 
 	/** Dónde quedan la culata y la punta */
