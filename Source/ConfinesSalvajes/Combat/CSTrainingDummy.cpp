@@ -11,6 +11,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Vesna/VesnaBolt.h"
 
 namespace
 {
@@ -115,6 +116,13 @@ void ACSTrainingDummy::HandleDied(const FVector& Direction)
 void ACSTrainingDummy::Restore()
 {
 	Broken = -1.f;
+	// Lo que llevaba clavado se va con el roto
+	TArray<AActor*> Stuck;
+	GetAttachedActors(Stuck);
+	for (AActor* Each : Stuck)
+	{
+		Each->Destroy();
+	}
 	Lean = LeanSpeed = FVector2D::ZeroVector;
 	ShowHit = 0.f;
 	Health->Restore();
@@ -165,6 +173,15 @@ void ACSTrainingDummy::Tick(float DeltaSeconds)
 	const FVector Way(Lean.X, Lean.Y, 0.f);
 	Pivot->SetRelativeRotation(Way.IsNearlyZero() ? FQuat::Identity
 		: FQuat(FVector::CrossProduct(FVector::UpVector, Way.GetSafeNormal()), FMath::DegreesToRadians(Way.Size())));
+	TArray<AActor*> Stuck;
+	GetAttachedActors(Stuck);
+	for (AActor* Each : Stuck)
+	{
+		if (AVesnaBolt* Bolt = Cast<AVesnaBolt>(Each))
+		{
+			Bolt->DriveIn(GetActorLocation().Z);
+		}
+	}
 
 	if (Broken >= 0.f)
 	{

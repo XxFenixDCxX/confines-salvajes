@@ -427,7 +427,7 @@ void UVesnaStanceComponent::ShootBolt()
 			Direction = Wanted;
 		}
 	}
-	AVesnaBolt::Shoot(*Character, BoltMesh.LoadSynchronous(), From, Direction * BoltSpeed);
+	AVesnaBolt::Shoot(*Character, BoltMesh.LoadSynchronous(), From, Direction * BoltSpeed, BoltDamage);
 	// El de la ballesta ya es el que vuela: que no se vean dos este fotograma
 	if (BoltProp)
 	{

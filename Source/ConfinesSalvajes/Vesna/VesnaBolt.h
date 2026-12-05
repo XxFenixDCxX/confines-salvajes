@@ -9,7 +9,10 @@
 class UStaticMesh;
 class UStaticMeshComponent;
 
-/** Virote en vuelo: cae un poco, se queda clavado donde da y desaparece al rato. Todavía no hace daño */
+/**
+ *  Virote en vuelo: cae un poco, hace daño a lo que alcanza, se queda clavado moviéndose con ello
+ *  y desaparece al rato. Da en lo mismo que la espada: lo que bloquea ECC_Visibility.
+ */
 UCLASS(NotBlueprintable)
 class CONFINESSALVAJES_API AVesnaBolt : public AActor
 {
@@ -19,9 +22,18 @@ public:
 
 	AVesnaBolt();
 
-	static AVesnaBolt* Shoot(AActor& Shooter, UStaticMesh* Mesh, const FVector& From, const FVector& Velocity);
+	static AVesnaBolt* Shoot(AActor& Shooter, UStaticMesh* Mesh, const FVector& From, const FVector& Velocity, float Damage);
 
 	virtual void Tick(float DeltaSeconds) override;
+
+	bool IsStuck() const { return Velocity.IsZero(); }
+
+	/** Dónde quedan la culata y la punta */
+	FVector GetNock() const { return GetActorLocation(); }
+	FVector GetTip() const;
+
+	/** Si lo que lo lleva lo aplasta contra el suelo, el suelo lo hunde más en vez de dejar que lo atraviese */
+	void DriveIn(float FloorZ);
 
 private:
 
@@ -32,4 +44,7 @@ private:
 	TObjectPtr<UStaticMeshComponent> Body;
 
 	FVector Velocity = FVector::ZeroVector;
+	float Damage = 0.f;
+	/** Hasta el primer fotograma de vuelo mira también por detrás: a quemarropa sale ya dentro del blanco */
+	bool bLeaving = true;
 };

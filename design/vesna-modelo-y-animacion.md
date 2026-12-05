@@ -100,8 +100,8 @@ sin desplazarse: golpeando o recargando no anda ni salta.
 | Clic izq. apuntando | Disparo: retroceso corto de muñeca y hombro, sale un virote visible | 0,3 s |
 | Automática tras disparar | Recarga a una mano, parada: la muleta aguanta sola en la axila, engancha el estribo en un gancho del cinturón, empuja para tensar y la izquierda pone el virote | 1,6 s |
 
-La espada ya hace daño y rebota al chocar (ver `design/encuentro-hondoval.md`); el virote
-todavía no, y no hay mira en pantalla.
+La espada ya hace daño y rebota al chocar, y el virote hace daño y se queda clavado (ver
+`design/encuentro-hondoval.md`); no hay mira en pantalla.
 
 - `Vesna/VesnaCombat`: botones y tiempos (el tajo sale al soltar, para distinguirlo de
   la estocada). `Vesna/VesnaAttack.cpp`: las posturas. `Vesna/VesnaBolt`: el virote.

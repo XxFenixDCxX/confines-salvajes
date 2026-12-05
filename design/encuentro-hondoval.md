@@ -20,7 +20,7 @@ reaparece en el último punto de control.
 |---|---|
 | Salud común, blanco de pruebas y `Lvl_Pruebas` | Hecho y **aprobado** (2026-12-05) |
 | Impacto de la espada con rebote | Hecho y **aprobado en vídeo** (2026-12-05) |
-| Virote: daño y quedarse clavado en cuerpos | Pendiente |
+| Virote: daño y quedarse clavado en cuerpos | Hecho y **aprobado en vídeo** (2026-12-05) |
 | Vesna recibe daño (se encoge hacia el lado contrario, corta apuntar y recargar, no trepando) | Pendiente |
 | Vesna cae: le falla el apoyo, suelta el arma, la muleta vuelca sobre la contera | Pendiente |
 
@@ -32,12 +32,20 @@ reaparece en el último punto de control.
 - `Vesna/VesnaSword` y `UVesnaStanceComponent::TraceBlade`: si la hoja choca, busca
   dentro del fotograma el instante en que toca, deja ahí la pose antes de dibujarla,
   hace el daño (una vez por golpe) y rebota en 0,42 s. Sin chocar, los golpes no cambian.
+- `Vesna/VesnaBolt`: da en lo mismo que la espada (lo que bloquea `ECC_Visibility`), hace
+  35 de daño y se engancha a la pieza o al hueso alcanzado. Entra 6 cm (el hierro entero);
+  de refilón se endereza hasta 50° de la perpendicular. Si el blanco cae encima, el suelo
+  lo hunde; el blanco nuevo aparece sin virotes. Captura: `-VesnaShots -VesnaVirote`
+  (`-VesnaCerca` para verlos de cerca). Vídeo local: `Saved/vesna-virote.mp4`.
 - Nivel: `/Game/Pruebas/Lvl_Pruebas`, creado con `Tools/crear_nivel_pruebas.py`.
 - Captura: `-VesnaShots -VesnaGolpe` en ese nivel; cámara con `-VesnaCerca`,
   `-VesnaFrente` o `-VesnaIzquierda`. Vídeos locales: `Saved/vesna-golpe*.mp4`.
 
 ### Conocido, sin corregir
 - El revés solo sale si el tajo no choca: al rebotar se corta el combo.
+- Apuntando pegada al blanco, la parte delantera de la ballesta se mete en el saco (la
+  postura de apuntar no recoge el brazo; es de esperar lo mismo contra muros, sin capturar).
+- No hay mira, y con la cámara del juego Vesna puede tapar lo que apunta.
 - El blanco roto deja su tope invisible los 3 s que tarda en aparecer otro.
 - Por las medidas, andando pegada a un muro la punta de la espada en guardia puede
   meterse en él (anterior a esta etapa; sin capturar).

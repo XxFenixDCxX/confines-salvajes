@@ -160,6 +160,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Daño", meta = (ClampMin = 0))
 	float ThrustDamage = 40.f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Daño", meta = (ClampMin = 0))
+	float BoltDamage = 35.f;
+
 	/** Velocidad avanzando agachada (cm/s) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Velocidad", meta = (ClampMin = 0))
 	float CrouchSpeed = 55.f;

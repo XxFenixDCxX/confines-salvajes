@@ -59,7 +59,7 @@
         <span class="fase__indice">02</span>
         <div class="fase__cuerpo">
           <h3 class="fase__nombre">Prototipo jugable</h3>
-          <p class="fase__desc">Primer nivel jugable: movimiento de Vesna (combate vs. muletas), un distrito, un monstruo. <a href="#vesna">Vesna ya se mueve, pelea y trepa</a>, y su espada ya hace daño; faltan el distrito y el monstruo.</p>
+          <p class="fase__desc">Primer nivel jugable: movimiento de Vesna (combate vs. muletas), un distrito, un monstruo. <a href="#vesna">Vesna ya se mueve, pelea y trepa</a>, y su espada y su ballesta ya hacen daño; faltan el distrito y el monstruo.</p>
         </div>
         <span class="fase__estado">En curso</span>
       </li>
@@ -170,7 +170,7 @@
         <figcaption>
           <h3 class="vista__nombre">Golpear y rebotar</h3>
           <p class="vista__texto">La hoja se frena donde choca y vuelve a guardia. El blanco de pruebas pierde vida hasta romperse.</p>
-          <p class="vista__control">La ballesta todavía no hace daño</p>
+          <p class="vista__control">Tajo 25 · revés 20 · estocada 40</p>
         </figcaption>
       </figure>
       <figure class="vista">
@@ -182,6 +182,17 @@
           <h3 class="vista__nombre">Ballesta</h3>
           <p class="vista__texto">Apunta, dispara y recarga a una mano enganchando la cuerda en el cinturón.</p>
           <p class="vista__control">Clic derecho apunta · clic izquierdo dispara</p>
+        </figcaption>
+      </figure>
+      <figure class="vista">
+        <button class="vista__marco" type="button" data-animacion="media/vesna/virote.webp" data-portada="media/vesna/virote-portada.webp" aria-pressed="false">
+          <img src="media/vesna/virote-portada.webp" width="480" height="360" alt="Vesna: los virotes se clavan en un blanco de pruebas" loading="lazy">
+          <span class="vista__boton" aria-hidden="true">Ver animación</span>
+        </button>
+        <figcaption>
+          <h3 class="vista__nombre">Virotes clavados</h3>
+          <p class="vista__texto">El virote se queda donde da y se mueve con ello. Tres bastan para romper el blanco de pruebas.</p>
+          <p class="vista__control">35 de daño por virote</p>
         </figcaption>
       </figure>
       <figure class="vista">
@@ -221,7 +232,7 @@
 
     <p class="vistas__nota">
       Todo lo anterior está aprobado sobre vídeo.
-      Pendiente: daño de la ballesta, que Vesna pueda recibirlo, probar el mando y
+      Pendiente: que Vesna pueda recibir daño, probar el mando y
       marcar bordes trepables en los niveles.
       Detalle en
       <a href="https://github.com/XxFenixDCxX/confines-salvajes/blob/main/design/vesna-modelo-y-animacion.md">design/vesna-modelo-y-animacion.md</a>.

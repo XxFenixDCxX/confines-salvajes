@@ -334,6 +334,91 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 		if (F > 810) FPlatformMisc::RequestExit(false);
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaVirote")))
+	{
+		// En Lvl_Pruebas: tres virotes hasta romper el blanco, uno a quemarropa, uno al muro, uno por detras
+		// y estocada para que caiga sobre el. Con -VesnaCerca, los virotes de cerca
+		const bool bClose = FParse::Param(FCommandLine::Get(), TEXT("VesnaCerca"));
+		static ACSTrainingDummy* D = nullptr; static float Yaw = 0.f; static float Health = 100.f;
+		const auto Place = [&](const FVector& Target, float Heading, float Distance)
+		{
+			Yaw = Heading; const FRotator R(0.f, Heading, 0.f);
+			C->SetActorLocationAndRotation(FVector(Target.X, Target.Y, C->GetActorLocation().Z) - R.Vector() * Distance, R);
+			C->GetCharacterMovement()->StopMovementImmediately();
+			PC->SetControlRotation(R);
+		};
+		if (F == 55)
+		{
+			TArray<AActor*> All; UGameplayStatics::GetAllActorsOfClass(C, ACSTrainingDummy::StaticClass(), All);
+			for (AActor* A : All) if (!D || A->GetActorLocation().Size2D() < D->GetActorLocation().Size2D()) D = Cast<ACSTrainingDummy>(A);
+		}
+		if (!D) return;
+		// De cerca ella queda fuera de plano: que se siga animando o la ballesta no esta donde debe
+		C->GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		const FVector At = D->GetActorLocation(); const FVector Wall(150.f, 900.f, 0.f);
+		const auto Shot = [&](int32 T) { if (F == T) Stance->PressAttack(); if (F == T + 3) Stance->ReleaseAttack(); };
+		if (F == 60) { Place(At, 0.f, 330.f); Stance->DrawWeapon(EVesnaWeapon::Crossbow); }
+		if (F == 100) Stance->SetWantsToAim(true);
+		// Cada uno a un punto distinto del saco
+		if (F == 105) PC->SetControlRotation(FRotator(-7.f, 0.f, 0.f));
+		if (F == 175) PC->SetControlRotation(FRotator(-9.f, 1.8f, 0.f));
+		if (F == 250) PC->SetControlRotation(FRotator(-5.f, -1.8f, 0.f));
+		Shot(130); Shot(205); Shot(280);
+		// A quemarropa, contra el tope
+		if (F == 400) { Place(At, 0.f, 90.f); PC->SetControlRotation(FRotator(-10.f, 0.f, 0.f)); }
+		Shot(440);
+		if (F == 520) Place(Wall, 90.f, 300.f);
+		Shot(545);
+		// Por detras y estocada por delante: el blanco cae sobre ese virote
+		if (F == 525) PC->SetControlRotation(FRotator(-6.f, 90.f, 0.f));
+		if (F == 610) { Place(At, 180.f, 300.f); PC->SetControlRotation(FRotator(-8.f, 180.f, 0.f)); }
+		Shot(635);
+		if (F == 700) { Stance->SetWantsToAim(false); Stance->DrawWeapon(EVesnaWeapon::Sword); Place(At, 0.f, 115.f); }
+		if (F == 750) Stance->PressAttack(); if (F == 775) Stance->ReleaseAttack();
+		const FRotator R(0.f, Yaw, 0.f); const FVector Ahead = R.Vector(), Right = FRotationMatrix(R).GetUnitAxis(EAxis::Y);
+		if (F == 56)
+		{
+			UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
+			Fill->SetupAttachment(Cam->GetRootComponent());
+			Fill->RegisterComponent();
+			Fill->SetIntensityUnits(ELightUnits::Candelas);
+			Fill->SetIntensity(bClose ? 10.f : 30.f);
+			Fill->SetAttenuationRadius(1500.f);
+			Fill->SetCastShadows(false);
+		}
+		// De perfil, con Vesna y el blanco (o el muro); algo hacia delante
+		float Half = F >= 400 && F < 520 ? 45.f : F >= 700 ? 60.f : 165.f;
+		FVector Look = C->GetActorLocation() + Ahead * Half + FVector(0, 0, 15);
+		FVector Eye = Look + (Right * 0.9f - Ahead * 0.25f + FVector(0, 0, 0.15f)).GetSafeNormal() * (Half > 100.f ? 800.f : 560.f);
+		if (bClose)
+		{
+			Look = (F >= 520 && F < 610) ? FVector(Wall.X, Wall.Y - 55.f, 120.f) : D->GetHealth()->IsDead() ? At + FVector(95.f, 0.f, 45.f) : At + FVector(0, 0, 115.f);
+			// Lo que mira la camara es a donde van los virotes: que cada uno entre en un sitio
+			if (!D->GetHealth()->IsDead() && F >= 175 && F < 250) Look += FVector(0.f, 7.f, -17.f);
+			if (!D->GetHealth()->IsDead() && F >= 250 && F < 400) Look += FVector(0.f, -5.f, 15.f);
+			const FVector Side = (F >= 610 && F < 700) ? -Right : Right;
+			const bool bNear = F >= 400 && F < 520;
+			Eye = Look + (Side * 0.9f - Ahead * (bNear ? -0.45f : 0.35f) + FVector(0, 0, 0.3f)).GetSafeNormal() * 300.f;
+			if (F >= 700) Look = At + FVector(70.f, 0.f, 45.f), Eye = Look + (Right * 0.8f + Ahead * 0.5f + FVector(0, 0, 0.3f)).GetSafeNormal() * 430.f;
+		}
+		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
+		PC->SetViewTarget(Cam);
+		if (D->GetHealth()->GetHealth() != Health)
+		{
+			Health = D->GetHealth()->GetHealth();
+			UE_LOG(LogTemp, Warning, TEXT("VIROTE %d vida %.0f"), F, Health);
+		}
+		TArray<AActor*> Bolts; UGameplayStatics::GetAllActorsOfClass(C, AVesnaBolt::StaticClass(), Bolts);
+		for (AActor* A : Bolts)
+		{
+			const AVesnaBolt* B = Cast<AVesnaBolt>(A);
+			if (F % 15 == 0 || B->GetNock().Z < At.Z + 1.f || B->GetTip().Z < At.Z) UE_LOG(LogTemp, Warning, TEXT("VIROTE %d %s en %s culata %s punta %s"), F, *B->GetName(),
+				*GetNameSafe(B->GetRootComponent()->GetAttachParent()), *B->GetNock().ToCompactString(), *B->GetTip().ToCompactString());
+		}
+		if (F >= 80) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
+		if (F > 875) FPlatformMisc::RequestExit(false);
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaRecarga")))
 	{
 		// Pide andar (como el jugador) y saltar a mitad de la recarga; despues de ella, anda

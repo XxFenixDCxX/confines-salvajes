@@ -15,6 +15,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Vesna/VesnaClimb.h"
 #include "Vesna/VesnaClimbComponent.h"
+#include "Vesna/VesnaBolt.h"
 #include "Vesna/VesnaCombat.h"
 #include "Vesna/VesnaGait.h"
 #include "Vesna/VesnaStanceComponent.h"
@@ -497,6 +498,92 @@ bool FVesnaImpactTest::RunTest(const FString& Parameters)
 		Run(Step);
 		TestFalse(TEXT("Un toque dado al rebotar no se guarda"), Combat.IsBusy());
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVesnaBoltTest, "ConfinesSalvajes.Vesna.Virote",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVesnaBoltTest::RunTest(const FString& Parameters)
+{
+	constexpr float Step = 1.f / 60.f;
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	ACSTrainingDummy* Dummy = World->SpawnActor<ACSTrainingDummy>(FVector(400.f, 0.f, 0.f), FRotator::ZeroRotator);
+	AActor* Shooter = World->SpawnActor<AActor>();
+
+	const auto Shoot = [&](float From, float Toward = 1.f)
+	{
+		AVesnaBolt* Bolt = AVesnaBolt::Shoot(*Shooter, nullptr, FVector(From, 0.f, 120.f), FVector(2200.f * Toward, 0.f, 0.f), 35.f);
+		for (int32 Frame = 0; Frame < 60 && !Bolt->IsStuck(); ++Frame)
+		{
+			Bolt->Tick(Step);
+		}
+		return Bolt;
+	};
+	const auto Swing = [&](int32 Frames)
+	{
+		for (int32 Frame = 0; Frame < Frames; ++Frame)
+		{
+			Dummy->Tick(Step);
+		}
+	};
+
+	AVesnaBolt* First = Shoot(100.f);
+	TestTrue(TEXT("Se clava en el blanco"), First->IsStuck() && First->GetAttachParentActor() == Dummy);
+	TestEqual(TEXT("Le quita 35"), Dummy->GetHealth()->GetHealth(), 65.f);
+	// El saco empieza en X = 380 y la punta entra 6 cm
+	TestTrue(TEXT("Con la punta dentro y la culata fuera"), First->GetTip().X > 382.f && First->GetTip().X < 387.f && First->GetNock().X < 365.f);
+	const USceneComponent* Sack = First->GetRootComponent()->GetAttachParent();
+	const FVector Held = Sack->GetComponentTransform().InverseTransformPosition(First->GetTip());
+	const FVector Before = First->GetTip();
+	Swing(10);
+	TestTrue(TEXT("Se mueve con el saco"), FVector::Dist(Before, First->GetTip()) > 3.f
+		&& FVector::Dist(Sack->GetComponentTransform().InverseTransformPosition(First->GetTip()), Held) < 0.01f);
+
+	Swing(300);
+	// Con la culata ya dentro del saco, como al disparar pegada a él
+	AVesnaBolt* Close = Shoot(385.f);
+	TestTrue(TEXT("A quemarropa no lo atraviesa"), Close->GetAttachParentActor() == Dummy && Close->GetTip().X < 388.f);
+	TestEqual(TEXT("Y hace daño"), Dummy->GetHealth()->GetHealth(), 30.f);
+
+	// Uno por detrás: al romperse hacia ese lado, el saco cae encima de él
+	Swing(300);
+	AVesnaBolt* Under = Shoot(500.f, -1.f);
+	TestTrue(TEXT("También por detrás"), Under->GetAttachParentActor() == Dummy);
+	UGameplayStatics::ApplyPointDamage(Dummy, 100.f, -FVector::ForwardVector, FHitResult(), nullptr, nullptr, nullptr);
+	TestTrue(TEXT("Se rompe"), Dummy->GetHealth()->IsDead());
+	Swing(170);
+	TWeakObjectPtr<AVesnaBolt> Gone = First;
+	TestTrue(TEXT("El suelo no lo deja pasar"), Under->GetNock().Z > 0.f);
+	Swing(30);
+	TArray<AActor*> Stuck;
+	Dummy->GetAttachedActors(Stuck);
+	TestFalse(TEXT("Aparece uno entero"), Dummy->GetHealth()->IsDead());
+	TestTrue(TEXT("Y sin virotes"), Stuck.IsEmpty() && !Gone.IsValid());
+
+	// De refilón por un costado (el saco tiene 20 cm de radio)
+	AVesnaBolt* Graze = AVesnaBolt::Shoot(*Shooter, nullptr, FVector(100.f, 18.5f, 120.f), FVector(2200.f, 0.f, 0.f), 35.f);
+	for (int32 Frame = 0; Frame < 60 && !Graze->IsStuck(); ++Frame)
+	{
+		Graze->Tick(Step);
+	}
+	TestTrue(TEXT("De refilón también muerde"), Graze->GetAttachParentActor() == Dummy
+		&& FVector::Dist2D(Graze->GetTip(), Dummy->GetActorLocation()) < 18.f);
+
+	AStaticMeshActor* Wall = World->SpawnActor<AStaticMeshActor>(FVector(0.f, 600.f, 120.f), FRotator::ZeroRotator);
+	Wall->SetMobility(EComponentMobility::Movable);
+	Wall->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	AVesnaBolt* Flying = AVesnaBolt::Shoot(*Shooter, nullptr, FVector(0.f, 300.f, 120.f), FVector(0.f, 2200.f, 0.f), 35.f);
+	for (int32 Frame = 0; Frame < 60 && !Flying->IsStuck(); ++Frame)
+	{
+		Flying->Tick(Step);
+	}
+	TestTrue(TEXT("En un muro también se queda"), Flying->GetAttachParentActor() == Wall && Flying->GetTip().Y > 554.f && Flying->GetTip().Y < 558.f);
+
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
 	return true;
 }
 
