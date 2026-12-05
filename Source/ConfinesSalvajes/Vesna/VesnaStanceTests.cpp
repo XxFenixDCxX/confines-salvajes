@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Vesna/VesnaCombat.h"
 #include "Vesna/VesnaGait.h"
 #include "Vesna/VesnaStanceComponent.h"
 
@@ -109,6 +110,108 @@ bool FVesnaGaitTest::RunTest(const FString& Parameters)
 		FVesnaGaitState State;
 		State.Draw = Step / 100.f;
 		TestEqual(TEXT("La contera sigue en el suelo"), static_cast<float>(VesnaGait::Evaluate(State).CrutchTip.Z), 0.f, 0.01f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVesnaCombatTest, "ConfinesSalvajes.Vesna.Ataque",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVesnaCombatTest::RunTest(const FString& Parameters)
+{
+	constexpr float Step = 1.f / 60.f;
+	FVesnaCombat Combat;
+	int32 Fired = 0;
+	const auto Run = [&Combat, &Fired](float Seconds, EVesnaWeapon Weapon, bool bReady = true)
+	{
+		for (float Time = 0.f; Time < Seconds; Time += Step)
+		{
+			Fired += Combat.Update(Step, bReady, Weapon) ? 1 : 0;
+		}
+	};
+	const auto Tap = [&Combat, &Run](EVesnaWeapon Weapon)
+	{
+		Combat.PressAttack();
+		Run(0.08f, Weapon);
+		Combat.ReleaseAttack();
+		Run(Step, Weapon);
+	};
+
+	Tap(EVesnaWeapon::Sword);
+	TestTrue(TEXT("Un toque es un tajo"), Combat.GetState().Attack == EVesnaAttack::Slash);
+	Tap(EVesnaWeapon::Sword);
+	Run(0.45f, EVesnaWeapon::Sword);
+	TestTrue(TEXT("Otro toque antes de volver encadena el revés"), Combat.GetState().Attack == EVesnaAttack::Backhand);
+	Run(1.f, EVesnaWeapon::Sword);
+	TestFalse(TEXT("Y vuelve a guardia"), Combat.IsBusy());
+
+	Combat.PressAttack();
+	Run(FVesnaCombat::HoldTime + 0.05f, EVesnaWeapon::Sword);
+	TestTrue(TEXT("Mantener es una estocada"), Combat.GetState().Attack == EVesnaAttack::Thrust);
+	Combat.ReleaseAttack();
+	Run(1.f, EVesnaWeapon::Sword);
+	TestFalse(TEXT("Soltar tras la estocada no da otro golpe"), Combat.IsBusy());
+
+	Tap(EVesnaWeapon::Sword);
+	Combat = FVesnaCombat();
+	Combat.PressAttack();
+	Combat.ReleaseAttack();
+	Run(0.1f, EVesnaWeapon::Sword, false);
+	TestFalse(TEXT("Sin el arma en guardia no golpea"), Combat.IsBusy());
+
+	Tap(EVesnaWeapon::Crossbow);
+	TestEqual(TEXT("Sin apuntar no dispara"), Fired, 0);
+	Combat.SetAimHeld(true);
+	Run(0.5f, EVesnaWeapon::Crossbow);
+	TestTrue(TEXT("Apunta"), Combat.GetState().Aim >= 1.f);
+	Tap(EVesnaWeapon::Crossbow);
+	TestEqual(TEXT("Apuntando dispara"), Fired, 1);
+	TestFalse(TEXT("Queda descargada"), Combat.GetState().bLoaded);
+	Run(0.4f, EVesnaWeapon::Crossbow);
+	TestTrue(TEXT("Recarga sola"), Combat.GetState().Attack == EVesnaAttack::Reload);
+	Tap(EVesnaWeapon::Crossbow);
+	Run(2.f, EVesnaWeapon::Crossbow);
+	TestEqual(TEXT("No dispara a mitad de la recarga"), Fired, 1);
+	TestTrue(TEXT("Cargada y apuntando otra vez"), Combat.GetState().bLoaded && Combat.GetState().Aim >= 1.f);
+
+	// Los golpes son continuos y empiezan y acaban en guardia
+	for (const EVesnaAttack Attack : { EVesnaAttack::Slash, EVesnaAttack::Backhand, EVesnaAttack::Thrust, EVesnaAttack::Reload })
+	{
+		FVesnaGaitState State;
+		State.Draw = 1.f;
+		State.Weapon = Attack == EVesnaAttack::Reload ? EVesnaWeapon::Crossbow : EVesnaWeapon::Sword;
+		State.Attack.Attack = Attack;
+		State.Attack.ChainFrom = VesnaGait::SlashChain;
+		const float Duration = VesnaGait::AttackDuration(Attack);
+		FVector Previous = FVector::ZeroVector;
+		float Weight = 0.f;
+		for (int32 Index = 0; Index <= 90; ++Index)
+		{
+			State.Attack.Time = Duration * Index / 90.f;
+			const FVesnaTargets Targets = VesnaGait::Evaluate(State);
+			if (Index > 0 && Weight > 0.99f && Targets.AttackWeight > 0.99f)
+			{
+				TestTrue(TEXT("Sin saltos de la mano"), FVector::Dist(Previous, Targets.AttackGrip) < 9.f);
+			}
+			TestTrue(TEXT("El pie no se despega"), FMath::IsNearlyEqual(Targets.Ankle.Z, VesnaGait::AnkleHeight, 0.01f));
+			Previous = Targets.AttackGrip;
+			Weight = Targets.AttackWeight;
+		}
+		TestTrue(TEXT("Termina en guardia"), Weight < 0.01f);
+		if (Attack == EVesnaAttack::Thrust)
+		{
+			State.Attack.Time = 0.55f;
+			const FVesnaTargets Targets = VesnaGait::Evaluate(State);
+			TestTrue(TEXT("La estocada sale recta al frente"), Targets.WeaponDir.Y > 0.9f && Targets.WeaponGrip.Y > 70.f);
+		}
+		if (Attack == EVesnaAttack::Reload)
+		{
+			// Mientras tensa, la cuerda no se separa del gancho
+			State.Attack.Time = 0.55f;
+			const FVesnaTargets Targets = VesnaGait::Evaluate(State);
+			const FVector Nock = Targets.AttackGrip + Targets.AttackRotation.RotateVector(VesnaGait::StringNock(Targets.StringDraw));
+			TestTrue(TEXT("La cuerda sigue en el gancho"), Nock.Equals(VesnaGait::BeltHook, 0.1f));
+		}
 	}
 	return true;
 }

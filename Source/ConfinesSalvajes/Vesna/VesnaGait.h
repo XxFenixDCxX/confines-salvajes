@@ -18,6 +18,45 @@ enum class EVesnaWeapon : uint8
 	Crossbow
 };
 
+/** Movimiento de ataque en curso */
+enum class EVesnaAttack : uint8
+{
+	None,
+	/** Espada: tajo diagonal, de encima del hombro derecho a abajo a la izquierda */
+	Slash,
+	/** Espada: revés, encadenado al tajo */
+	Backhand,
+	/** Espada: estocada cargando en la muleta */
+	Thrust,
+	/** Ballesta: disparo */
+	Shot,
+	/** Ballesta: recarga a una mano con el gancho del cinturón */
+	Reload
+};
+
+/** Dónde está el virote que se ve */
+enum class EVesnaBolt : uint8
+{
+	None,
+	InHand,
+	OnBow
+};
+
+struct FVesnaAttackState
+{
+	EVesnaAttack Attack = EVesnaAttack::None;
+	/** Segundos desde que empezó */
+	float Time = 0.f;
+	/** Instante del tajo en el que arrancó el revés */
+	float ChainFrom = 0.f;
+	/** 0 = en guardia, 1 = ballesta a la altura del ojo */
+	float Aim = 0.f;
+	/** Grados hacia arriba al apuntar */
+	float AimPitch = 0.f;
+	/** La ballesta tiene virote y la cuerda tensada */
+	bool bLoaded = true;
+};
+
 /** Entrada del cálculo */
 struct FVesnaGaitState
 {
@@ -33,6 +72,7 @@ struct FVesnaGaitState
 	EVesnaWeapon Weapon = EVesnaWeapon::Sword;
 	/** 0 = en el suelo, 1 = en el aire */
 	float Air = 0.f;
+	FVesnaAttackState Attack;
 	/** Reloj para la respiración y los cambios de peso (s) */
 	float Time = 0.f;
 
@@ -85,6 +125,25 @@ struct FVesnaTargets
 	/** Modo arma: centro del puño derecho y dirección de la hoja */
 	FVector WeaponGrip = FVector(-24.f, 26.f, 106.f);
 	FVector WeaponDir = FVector(0.1f, 0.55f, 0.83f);
+	/** Hacia dónde salen los nudillos y hacia dónde va el codo */
+	FVector WeaponFingers = FVector(0.75f, 0.45f, -0.35f);
+	FVector WeaponPole = FVector(-0.45f, -1.f, -0.6f);
+
+	/**
+	 *  Brazo derecho durante un ataque, en la pose de referencia del tronco (o de la cadera, si bAttackOnPelvis),
+	 *  para que acompañe al cuerpo. AttackWeight: 0 = en guardia, 1 = en el ataque
+	 */
+	float AttackWeight = 0.f;
+	FVector AttackGrip = FVector::ZeroVector;
+	FQuat AttackRotation = FQuat::Identity;
+	FVector AttackPole = FVector(-1.f, 0.f, 0.f);
+	bool bAttackOnPelvis = false;
+
+	/** Recarga. LeftOff: la izquierda suelta el fuste y coge un virote. LeftToBow: lo lleva a la ballesta */
+	float LeftOff = 0.f, LeftToBow = 0.f;
+	/** Cuerda de la ballesta: 0 = suelta, 1 = tensada en la nuez */
+	float StringDraw = 1.f;
+	EVesnaBolt Bolt = EVesnaBolt::OnBow;
 
 	/** 0 = postura con la muleta en la mano, 1 = postura de combate */
 	float Combat = 0.f;
@@ -125,6 +184,43 @@ namespace VesnaGait
 	constexpr float DrawSwitch = 0.36f;
 	/** Segundos que dura sacar o guardar un arma */
 	constexpr float DrawTime = 1.f;
+
+	/** Apuntar la ballesta (s) */
+	constexpr float AimTime = 0.3f;
+	/** Momento del tajo a partir del cual puede salir el revés */
+	constexpr float SlashChain = 0.48f;
+	/** Recarga: la cuerda queda tensada, el virote queda puesto y el brazo empieza a volver */
+	constexpr float ReloadHooked = 0.4f;
+	constexpr float ReloadDrawn = 0.72f;
+	constexpr float ReloadBoltTaken = 0.88f;
+	constexpr float ReloadBoltSet = 1.25f;
+	constexpr float ReloadReturn = 1.3f;
+
+	/** Gancho del cinturón donde engancha la cuerda, en la pose de referencia (Tools/adaptar_vesna.py) */
+	inline const FVector BeltHook(-8.1f, 20.1f, 105.1f);
+	/** Punta de los virotes que lleva en la correa izquierda, por donde coge uno (Tools/adaptar_vesna.py) */
+	inline const FVector StrapBolt(10.7f, 19.3f, 133.f);
+
+	/** Ballesta, en su propio marco (-X hacia delante, Z arriba): puntas del arco, cuerda en la nuez y virote puesto */
+	constexpr float BowTipX = -17.5f;
+	constexpr float BowTipY = 17.f;
+	constexpr float BowTipZ = 6.6f;
+	inline FVector StringNock(float Draw) { return FVector(FMath::Lerp(BowTipX, -6.f, Draw), 0.f, 8.6f); }
+	inline const FVector BoltOnBow(-6.5f, 0.f, 9.1f);
+	/** Por dónde sujeta la izquierda el virote, desde su culata */
+	inline const FVector BoltPinch(-7.f, 0.f, 0.f);
+
+	CONFINESSALVAJES_API float AttackDuration(EVesnaAttack Attack);
+
+	/**
+	 *  Orientación de una mano que empuña una barra, en un marco propio independiente del esqueleto.
+	 *  Thumb: hacia dónde asoma el pulgar; Fingers: hacia dónde salen los nudillos.
+	 *  Los ejes de la mano izquierda son los opuestos a los de la derecha
+	 */
+	CONFINESSALVAJES_API FQuat HandOnBar(const FVector& Thumb, const FVector& Fingers, bool bRight);
+
+	/** Añade a los objetivos en guardia la postura de apuntar, el ataque y la recarga */
+	void ApplyAttack(const FVesnaAttackState& State, EVesnaWeapon Weapon, FVesnaTargets& Out);
 
 	CONFINESSALVAJES_API FVesnaDrawPhases DrawPhases(float Draw);
 

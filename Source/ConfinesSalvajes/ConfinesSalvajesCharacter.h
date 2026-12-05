@@ -66,6 +66,9 @@ protected:
 
 protected:
 
+	/** Golpeando o recargando tampoco salta */
+	virtual bool CanJumpInternal_Implementation() const override;
+
 	/** Called for movement input */
 	void Move(const FInputActionValue& Value);
 

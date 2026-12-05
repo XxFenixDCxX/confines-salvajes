@@ -672,7 +672,7 @@ pack(box('contera', a + d * 0.02, (0.056, 0.03, 0.05), METAL, M, rot=rot, metal=
 # Cada arma es una malla rigida modelada en el marco de la mano que la empuna (cm, ejes de Unreal:
 # X contra los nudillos, Y palma, Z pulgar). El juego la pone en la mano o en la espalda; los puntos
 # y marcos de la espalda deben coincidir con VesnaGait::Sheath
-WEAPONS = {'Espada': [], 'Ballesta': []}
+WEAPONS = {'Espada': [], 'Ballesta': [], 'Virote': [], 'Cuerda': []}
 
 
 def local(p):
@@ -721,11 +721,40 @@ slab('Ballesta', 'curena', (-11.5, 0, 6.8), (35, 4.2, 3.0), WOOD, bevel=0.008)
 slab('Ballesta', 'culata', (7, 0, 7.0), (6, 4.6, 4.2), WOOD, bevel=0.012)
 bow = [(-26 + 8.5 * (y / 17) ** 2, y, 6.6) for y in np.linspace(-17, 17, 15)]
 rod('Ballesta', 'arco', bow, [0.9 + 0.8 * (1 - abs(i - 7) / 7) for i in range(15)], LEATHER)
-rod('Ballesta', 'cuerda', [bow[0], (-6, 0, 8.6), bow[-1]], 0.25, CORD, sides=5)
+# La cuerda va aparte: un tramo de 1 m que el juego estira de cada punta del arco a la nuez (VesnaGait::StringNock)
+rod('Cuerda', 'cuerda', [(0, 0, 0), (0, 0, 100)], 0.25, CORD, sides=5)
 slab('Ballesta', 'nuez', (-6, 0, 8.6), (2.8, 3.0, 1.8), METAL, metal=0.8, bevel=0.003)
 rod('Ballesta', 'estribo', [(-29 - math.cos(q) * 3.8, math.sin(q) * 3.4, 6.6) for q in np.linspace(-1.9, 1.9, 12)],
     0.6, METAL, metal=0.8, sides=6)
 slab('Ballesta', 'gatillo', (-2.9, 0, 3.6), (1.0, 1.0, 3.2), METAL, metal=0.8)
+
+# Virote: origen en la culata, -X hacia la punta, como la ballesta
+rod('Virote', 'astil', [(0, 0, 0), (-19, 0, 0)], 0.42, WOOD, sides=6)
+rod('Virote', 'hierro', [(-19, 0, 0), (-20.2, 0, 0), (-23.5, 0, 0)], [0.5, 0.95, 0.05], IRON, metal=0.75, sides=4)
+slab('Virote', 'pluma', (-3, 0, 0), (4.2, 0.18, 2.0), RUST)
+slab('Virote', 'pluma_plana', (-3, 0, 0), (4.2, 2.0, 0.18), RUST)
+
+# Gancho del cinturon, delante a la derecha: de el engancha la cuerda para tensar (VesnaGait::BeltHook)
+mouth = min((p for p in belt_rings[1] if p.y < 0.04), key=lambda p: abs(p.x + 0.075))
+weigh(box('placa_gancho', mouth + Vector((0, -0.007, 0)), (0.024, 0.008, 0.05), LEATHER, M, bevel=0.002), rigid('pelvis'))
+weigh(tube('gancho', [mouth + Vector(v) for v in ((0, -0.010, 0.016), (0, -0.016, -0.018), (0, -0.026, -0.036),
+                                                  (0, -0.040, -0.030), (0, -0.043, -0.012))], 0.0042, METAL, M,
+           sides=6, metal=0.8), rigid('pelvis'))
+hook = mouth + Vector((0, -0.030, -0.024))
+print('INFO gancho', [round(hook.x * 100, 1), round(-hook.y * 100 + 7, 1), round(hook.z * 100, 1)])
+
+# Tres virotes de repuesto en la correa izquierda, culata arriba: de ahi coge la mano al recargar
+for k, dx in enumerate((-0.013, 0.0, 0.013)):
+    top, low = surface(0.105 + dx, 1.39, 1), surface(0.118 + dx, 1.23, 1)
+    top, low = top + Vector((0, -0.013, 0)), low + Vector((0, -0.013, 0))
+    weigh(tube('repuesto%d' % k, [top, low], 0.0042, WOOD, M, sides=6), rigid('spine_03'))
+    weigh(tube('repuesto_hierro%d' % k, [low, low + (low - top).normalized() * 0.025], [0.0075, 0.0006], METAL, M,
+               sides=4, metal=0.8), rigid('spine_03'))
+    weigh(box('repuesto_pluma%d' % k, top.lerp(low, 0.14), (0.003, 0.016, 0.036), RUST, M), rigid('spine_03'))
+    if k == 1:
+        print('INFO virotes', [round(top.x * 100, 1), round(-top.y * 100 + 7, 1), round(top.z * 100, 1)])
+loop = surface(0.11, 1.30, 1) + Vector((0, -0.017, 0))
+weigh(box('presilla', loop, (0.05, 0.014, 0.022), LEATHER, M, bevel=0.003), rigid('spine_03'))
 
 
 def sheath(grip_ue, z_ue, x_ue):
@@ -1037,6 +1066,8 @@ def export_parts():
 
 
 if not EXPORT:
+    for o in WEAPONS.pop('Virote') + WEAPONS.pop('Cuerda'):
+        bpy.data.objects.remove(o)
     for weapon, objs in WEAPONS.items():
         for o in objs:
             o.matrix_world = SHEATHS[weapon] @ o.matrix_world

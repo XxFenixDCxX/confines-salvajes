@@ -13,6 +13,9 @@ else:
     s=s.replace('#include "Vesna/VesnaAnimInstance.h"\n','''#include "Vesna/VesnaAnimInstance.h"
 // TEMPCAP
 #include "Camera/CameraActor.h"
+#include "ConfinesSalvajesCharacter.h"
+#include "Kismet/GameplayStatics.h"
+#include "Vesna/VesnaBolt.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -27,6 +30,91 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 	if (!PC) return;
 	if (!Cam) { Cam = C->GetWorld()->SpawnActor<ACameraActor>(); Cam->GetCameraComponent()->SetFieldOfView(35.f); Cam->GetCameraComponent()->bConstrainAspectRatio = false; }
 	if (F == 55) { Start = C->GetActorLocation(); Face = C->GetActorRotation(); }
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaAtaque")))
+	{
+		if (F == 55) PC->SetControlRotation(Face);
+		if (F == 70) Stance->DrawWeapon(EVesnaWeapon::Sword);
+		// Espada dos veces: tajo, tajo y reves, estocada
+		for (const int32 Base : { 0, 180 })
+		{
+			if (F == Base + 120 || F == Base + 160 || F == Base + 169) Stance->PressAttack();
+			if (F == Base + 123 || F == Base + 163 || F == Base + 172) Stance->ReleaseAttack();
+			if (F == Base + 215) Stance->PressAttack();
+			if (F == Base + 240) Stance->ReleaseAttack();
+		}
+		// Ballesta: tres disparos con su recarga, y avanzar apuntando
+		if (F == 450) { C->SetActorLocationAndRotation(Start, Face); Stance->DrawWeapon(EVesnaWeapon::Crossbow); }
+		if (F == 520) Stance->SetWantsToAim(true);
+		if (F == 550 || F == 640 || F == 730) Stance->PressAttack();
+		if (F == 553 || F == 643 || F == 733) Stance->ReleaseAttack();
+		if (F >= 810 && F < 870)
+		{
+			C->AddMovementInput(Face.Vector(), 1.f);
+			if (F % 30 == 0) C->SetActorLocationAndRotation(Start, Face);
+		}
+		if (F == 875) Stance->SetWantsToAim(false);
+		const FVector Ahead = C->GetActorForwardVector(), Side = C->GetActorRightVector();
+		FVector From = Ahead * 0.75f + Side * 0.66f;
+		float Distance = 520.f;
+		const bool bFront = (F >= 285 && F < 440) || (F >= 710 && F < 805);
+		if (bFront) From = Ahead * 0.95f - Side * 0.31f;
+		if (F >= 620 && F < 710) { From = Side + Ahead * 0.05f; Distance = 480.f; }
+		if (F == 56)
+		{
+			UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
+			Fill->SetupAttachment(Cam->GetRootComponent());
+			Fill->RegisterComponent();
+			Fill->SetIntensityUnits(ELightUnits::Candelas);
+			Fill->SetIntensity(45.f);
+			Fill->SetAttenuationRadius(1500.f);
+			Fill->SetCastShadows(false);
+		}
+		const FVector Look = C->GetActorLocation() + FVector(0, 0, 8) + Ahead * 20.f;
+		const FVector Eye = Look + From.GetSafeNormal() * Distance + FVector(0, 0, 55);
+		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
+		PC->SetViewTarget(Cam);
+		if (F >= 100) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
+		// Cuarto disparo, de perfil y de lejos: el virote en vuelo y donde se clava
+		if (F == 905) { C->SetActorLocationAndRotation(Start, Face); Stance->SetWantsToAim(true); }
+		if (F == 935) Stance->PressAttack();
+		if (F == 938) Stance->ReleaseAttack();
+		if (F >= 900)
+		{
+			const FVector Middle = C->GetActorLocation() + Ahead * 420.f + FVector(0, 0, 20);
+			const FVector Far = Middle + Side * 1500.f + FVector(0, 0, 120);
+			Cam->SetActorLocationAndRotation(Far, (Middle - Far).Rotation());
+		}
+		if (F == 934 || F == 940 || F == 970)
+		{
+			TArray<AActor*> All; UGameplayStatics::GetAllActorsOfClass(C, AVesnaBolt::StaticClass(), All);
+			for (const AActor* Bolt : All) UE_LOG(LogTemp, Warning, TEXT("VIROTE %d %s de %s"), F, *Bolt->GetActorLocation().ToCompactString(), *C->GetActorLocation().ToCompactString());
+		}
+		if (F > 975) FPlatformMisc::RequestExit(false);
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaRecarga")))
+	{
+		// Pide andar (como el jugador) y saltar a mitad de la recarga; despues de ella, anda
+		AConfinesSalvajesCharacter* V = Cast<AConfinesSalvajesCharacter>(C);
+		if (F == 55) PC->SetControlRotation(Face);
+		if (F == 60) Stance->DrawWeapon(EVesnaWeapon::Crossbow);
+		if (F == 100) Stance->SetWantsToAim(true);
+		if (F == 125) Stance->PressAttack();
+		if (F == 128) Stance->ReleaseAttack();
+		if (F >= 135 && F < 230) V->DoMove(0.f, 1.f);
+		if (F == 150 || F == 165) V->DoJumpStart();
+		if (F == 155 || F == 170) V->DoJumpEnd();
+		if (F >= 125 && F < 230 && F % 5 == 0) UE_LOG(LogTemp, Warning, TEXT("RECARGA %d ocupada %d avance %.1f altura %.1f"), F,
+			Stance->GetCombat().IsBusy() ? 1 : 0, FVector::Dist2D(C->GetActorLocation(), Start), C->GetActorLocation().Z - Start.Z);
+		const FVector Ahead = Face.Vector(), Side = FRotationMatrix(Face).GetUnitAxis(EAxis::Y);
+		const FVector Look = Start + Ahead * 60.f + FVector(0, 0, 8);
+		const FVector Eye = Look + (Side * 0.9f + Ahead * 0.45f).GetSafeNormal() * 600.f + FVector(0, 0, 55);
+		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
+		PC->SetViewTarget(Cam);
+		if (F >= 100) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
+		if (F > 229) FPlatformMisc::RequestExit(false);
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaGesto")))
 	{
 		// Sacar y guardar: espada, cambio a ballesta, guardar, y otra vez andando

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Vesna/VesnaCombat.h"
 #include "Vesna/VesnaGait.h"
 #include "VesnaStanceComponent.generated.h"
 
@@ -63,6 +64,14 @@ public:
 	/** Arma elegida: la que saca al pasar a modo combate */
 	EVesnaWeapon GetWeapon() const { return Weapon; }
 
+	/** Botón de atacar: ver FVesnaCombat */
+	void PressAttack();
+	void ReleaseAttack() { Combat.ReleaseAttack(); }
+	/** Botón de apuntar la ballesta, mantenido */
+	void SetWantsToAim(bool bAim) { Combat.SetAimHeld(bAim); }
+
+	const FVesnaCombat& GetCombat() const { return Combat; }
+
 	UFUNCTION(BlueprintCallable, Category = "Vesna")
 	void SetLook(EVesnaLook NewLook);
 
@@ -110,6 +119,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Velocidad", meta = (ClampMin = 0))
 	float CombatWalkSpeed = 160.f;
 
+	/** Velocidad avanzando mientras apunta (cm/s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Velocidad", meta = (ClampMin = 0))
+	float AimWalkSpeed = 70.f;
+
+	/** Velocidad de salida del virote (cm/s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Objetos", meta = (ClampMin = 0))
+	float BoltSpeed = 2200.f;
+
 	/** Distancia que avanza Vesna en un ciclo de andar con la muleta (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vesna|Animación", meta = (ClampMin = 20))
 	float CrutchStride = 105.f;
@@ -153,6 +170,13 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
 	TSoftObjectPtr<UStaticMesh> CrossbowMesh;
 
+	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
+	TSoftObjectPtr<UStaticMesh> BoltMesh;
+
+	/** Tramo de cuerda de 1 m, que se estira entre cada punta del arco y la nuez */
+	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
+	TSoftObjectPtr<UStaticMesh> StringMesh;
+
 	/** Punto de agarre en el marco de la mano (X: contra los nudillos, Y: palma, Z: pulgar en la derecha) */
 	UPROPERTY(EditAnywhere, Category = "Vesna|Objetos")
 	FVector GripOffset = FVector(-4.9f, 3.3f, 1.7f);
@@ -171,10 +195,16 @@ private:
 	void PlantCrutch();
 	/** Pone cada arma en la mano o en la espalda según el gesto */
 	void PlaceWeapons();
+	/** Cuerda de la ballesta y virote, puesto o en la mano izquierda */
+	void PlaceBolt();
+	void UpdateCombat(float DeltaTime);
+	void ShootBolt();
 	UStaticMeshComponent* CreateProp(const TSoftObjectPtr<UStaticMesh>& Mesh, const FTransform& Offset);
 
 	void DrawSword() { DrawWeapon(EVesnaWeapon::Sword); }
 	void DrawCrossbow() { DrawWeapon(EVesnaWeapon::Crossbow); }
+	void StartAiming() { SetWantsToAim(true); }
+	void StopAiming() { SetWantsToAim(false); }
 	void StartRunning() { SetWantsToRun(true); }
 	void StopRunning() { SetWantsToRun(false); }
 
@@ -187,6 +217,22 @@ private:
 	bool bWantsToRun = false;
 
 	EVesnaWeapon Weapon = EVesnaWeapon::Sword;
+
+	FVesnaCombat Combat;
+	/** Mientras apunta mira hacia donde mira la cámara */
+	bool bFacingCamera = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> BoltProp;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> StringProps;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> AttackAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> AimAction;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> GardenComponents;

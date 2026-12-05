@@ -88,8 +88,8 @@ El usuario probó a mano `1`, `2` y `Q`: todo bien. **No hacer push hasta que el
 personaje esté terminado** (animaciones y mecánicas básicas; pueden salir más).
 
 ### Ataque y disparo
-Propuesta presentada; el usuario dijo de continuar con las animaciones de ataque sin
-pedir cambios. Por código, apoyada en la muleta y el pie, sin desplazarse.
+Hecho y **aprobado en vídeo** (2026-12-05). Por código, apoyada en la muleta y el pie,
+sin desplazarse: golpeando o recargando no anda ni salta.
 
 | Control | Movimiento | Duración |
 |---|---|---|
@@ -100,7 +100,19 @@ pedir cambios. Por código, apoyada en la muleta y el pie, sin desplazarse.
 | Clic izq. apuntando | Disparo: retroceso corto de muñeca y hombro, sale un virote visible | 0,3 s |
 | Automática tras disparar | Recarga a una mano, parada: la muleta aguanta sola en la axila, engancha el estribo en un gancho del cinturón, empuja para tensar y la izquierda pone el virote | 1,6 s |
 
-Hay que modelar virote y gancho. Sin daño a enemigos todavía.
+Sin daño a enemigos ni mira en pantalla todavía.
+
+- `Vesna/VesnaCombat`: botones y tiempos (el tajo sale al soltar, para distinguirlo de
+  la estocada). `Vesna/VesnaAttack.cpp`: las posturas. `Vesna/VesnaBolt`: el virote.
+- Tajo, revés y recarga van referidos al tronco o la cadera; la estocada y apuntar, al
+  espacio de la malla, para que salgan rectos al frente.
+- La ballesta engancha **la cuerda** (no el estribo) en el gancho delantero derecho del
+  cinturón: así al empujarla hacia abajo se tensa. Tres virotes de repuesto en la
+  correa izquierda (no se gastan). La cuerda es una pieza aparte (`Cuerda`) que el juego
+  estira; el virote, `Virote`.
+- Apuntando solo avanza, a 70 cm/s, mirando hacia la cámara.
+- Captura: `-VesnaShots -VesnaAtaque` y `-VesnaShots -VesnaRecarga`.
+- Sin probar a mano por el usuario: ratón y gatillos.
 
 ### Agacharse
 Posibilidad de agacharse (y posturas afines), como base de un sistema de sigilo

@@ -105,8 +105,24 @@ void AConfinesSalvajesCharacter::Look(const FInputActionValue& Value)
 	DoLook(LookAxisVector.X, LookAxisVector.Y);
 }
 
+bool AConfinesSalvajesCharacter::CanJumpInternal_Implementation() const
+{
+	return !StanceComponent->GetCombat().IsBusy() && Super::CanJumpInternal_Implementation();
+}
+
 void AConfinesSalvajesCharacter::DoMove(float Right, float Forward)
 {
+	// Mientras golpea o recarga no se mueve; apuntando solo avanza, hacia donde apunta
+	if (StanceComponent->GetCombat().IsBusy())
+	{
+		return;
+	}
+	if (StanceComponent->GetCombat().IsAiming())
+	{
+		Right = 0.f;
+		Forward = FMath::Max(Forward, 0.f);
+	}
+
 	if (GetController() != nullptr)
 	{
 		// find out which way is forward

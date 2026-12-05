@@ -324,10 +324,15 @@ namespace VesnaGait
 			Armed.WeaponGrip += FVector(4.f, -2.f, 6.f);
 			// Ladeada hacia dentro, como se sostiene a una mano: el arco se ve
 			Armed.WeaponDir = FVector(0.35f, -0.05f, 1.f);
+			Armed.WeaponFingers = FVector(0.1f, 1.f, 0.f);
 		}
 		FVesnaTargets Out = Blend(Crutch, Armed, Smooth(State.Body()));
 		Out.CrutchGrip = Crutch.CrutchGrip;
 		Out.FreeHand = Crutch.FreeHand;
+
+		// Las fases del arma no se mezclan: se copian de la postura armada
+		Out.WeaponFingers = Armed.WeaponFingers;
+		Out.WeaponPole = Armed.WeaponPole;
 
 		const FVesnaDrawPhases Phases = DrawPhases(State.Draw);
 		Out.Carry = Phases.Carry;
@@ -361,6 +366,8 @@ namespace VesnaGait
 		const float DY = Out.CrutchGrip.Y - Tip.Y;
 		const float Rise = FMath::Sqrt(FMath::Max(FMath::Square(CrutchLength) - DX * DX - DY * DY, FMath::Square(50.f)));
 		Out.CrutchGrip.Z = Tip.Z + Rise;
+
+		ApplyAttack(State.Attack, State.Weapon, Out);
 		return Out;
 	}
 }

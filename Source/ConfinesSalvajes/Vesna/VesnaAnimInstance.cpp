@@ -13,6 +13,8 @@
 
 namespace VesnaPose
 {
+	using VesnaGait::HandOnBar;
+
 	/** Cinemática sobre la pose de referencia: giros en el espacio del componente e IK de dos huesos */
 	struct FRig
 	{
@@ -100,19 +102,6 @@ namespace VesnaPose
 	FQuat Pitch(float Degrees) { return FQuat(FVector::XAxisVector, -FMath::DegreesToRadians(Degrees)); }
 	FQuat Roll(float Degrees) { return FQuat(FVector::YAxisVector, FMath::DegreesToRadians(Degrees)); }
 	FQuat Yaw(float Degrees) { return FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Degrees)); }
-
-	/**
-	 *  Orientación de una mano que empuña una barra, en un marco propio independiente del esqueleto.
-	 *  Thumb: hacia dónde asoma el pulgar; Fingers: hacia dónde salen los nudillos.
-	 *  Los ejes de la mano izquierda son los opuestos a los de la derecha
-	 */
-	FQuat HandOnBar(const FVector& Thumb, const FVector& Fingers, bool bRight)
-	{
-		const FVector Bar = Thumb.GetSafeNormal();
-		const FVector Knuckles = (Fingers - Bar * FVector::DotProduct(Fingers, Bar)).GetSafeNormal();
-		const float Side = bRight ? 1.f : -1.f;
-		return FRotationMatrix::MakeFromZX(Bar * Side, -Knuckles * Side).ToQuat();
-	}
 
 	/** Cierra los dedos de una mano */
 	void Curl(FRig& Rig, const TCHAR* Side, const FQuat& HandRotation, float Alpha)
@@ -244,7 +233,7 @@ namespace VesnaPose
 
 	/** HandR/HandL: marco de agarre de cada mano en el espacio de su hueso */
 	void Apply(FCompactPose& Pose, const FVesnaTargets& T, const FVector& GripOffset, const FQuat& HandR, const FQuat& HandL,
-		const FTransform& SpineRef)
+		const FTransform& SpineRef, const FTransform& PelvisRef)
 	{
 		FRig Rig(Pose);
 		const FCompactPoseBoneIndex Spine03 = Rig.Find(TEXT("spine_03"));
@@ -301,8 +290,7 @@ namespace VesnaPose
 		const FVector Held = FMath::Lerp(T.CrutchGrip, T.Handover, T.Carry);
 		const FVector Shaft = (T.CrutchTip - Held).GetSafeNormal();
 		const FArmKey OnCrutch = { Held, HandOnBar(FVector::YAxisVector, Shaft + FVector(0.35f, 0.f, 0.f), true), FVector(-0.28f, -1.f, 0.f) };
-		const FArmKey Guard = { T.WeaponGrip, HandOnBar(T.WeaponDir, bSword ? FVector(0.75f, 0.45f, -0.35f) : FVector(0.1f, 1.f, 0.f), true),
-			FVector(-0.45f, -1.f, -0.6f) };
+		const FArmKey Guard = { T.WeaponGrip, HandOnBar(T.WeaponDir, T.WeaponFingers, true), T.WeaponPole };
 		FArmKey Right = OnCrutch;
 		if (T.Reach > 0.f && Spine03.IsValid())
 		{
@@ -310,6 +298,15 @@ namespace VesnaPose
 			float Shrug = 0.f;
 			Right = DrawArm(T, OnCrutch, Guard, SpineRef, Rig.Global(Spine03), Shrug);
 			Rig.Rotate(TEXT("clavicle_r"), Roll(Shrug));
+		}
+		if (T.AttackWeight > 0.f && Spine03.IsValid())
+		{
+			// El golpe acompaña al tronco; la recarga, a la cadera, donde va el gancho
+			const FTransform Anchor = T.bAttackOnPelvis ? PelvisRef.Inverse() * Rig.Global(Pelvis) : SpineRef.Inverse() * Rig.Global(Spine03);
+			const float W = T.AttackWeight;
+			Right.Grip = FMath::Lerp(Right.Grip, Anchor.TransformPosition(T.AttackGrip), W);
+			Right.Rotation = FQuat::Slerp(Right.Rotation, Anchor.GetRotation() * T.AttackRotation, W);
+			Right.Pole = FMath::Lerp(Right.Pole.GetSafeNormal(), Anchor.TransformVectorNoScale(T.AttackPole), W).GetSafeNormal();
 		}
 		const FVector RightGrip = Right.Grip;
 		const FQuat RightRotation = Right.Rotation;
@@ -341,13 +338,31 @@ namespace VesnaPose
 			: ReferenceArm;
 		const FVector Free = Shoulder + (T.FreeHand - Shoulder) * (ArmLength / ReferenceArm);
 		const float C = T.Carry;
-		const FVector LeftWrist = FMath::Lerp(Free, ShaftGrip + OnShaft.RotateVector(GripOffset), C);
-		Rig.TwoBone(TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), LeftWrist,
-			-FVector::YAxisVector, FMath::Lerp(FVector(0.45f, -1.f, 0.f), FVector(0.55f, -1.f, 0.f), C));
+		FVector LeftWrist = FMath::Lerp(Free, ShaftGrip + OnShaft.RotateVector(GripOffset), C);
+		FVector LeftPole = FMath::Lerp(FVector(0.45f, -1.f, 0.f), FVector(0.55f, -1.f, 0.f), C);
+		FQuat LeftRotation = OnShaft;
+		if (T.LeftOff > 0.f && Spine03.IsValid())
+		{
+			// Recarga: suelta el fuste, coge un virote de la correa y lo deja sobre la ballesta
+			const FTransform Torso = SpineRef.Inverse() * Rig.Global(Spine03);
+			const FTransform Bow(RightRotation, RightGrip);
+			const FVector Strap = Torso.TransformPosition(VesnaGait::StrapBolt);
+			const FVector OnBow = Bow.TransformPosition(VesnaGait::BoltOnBow + VesnaGait::BoltPinch);
+			const FQuat AtStrap = Torso.GetRotation() * HandOnBar(FVector(0.2f, 0.1f, 1.f), FVector(-1.f, 0.1f, 0.2f), false);
+			const FQuat AtBow = HandOnBar(RightRotation.RotateVector(-FVector::XAxisVector), FVector(-1.f, 0.35f, -0.4f), false);
+			FVector Pinch = FMath::Lerp(Strap, OnBow, T.LeftToBow);
+			// Pasa por encima y por delante de la ballesta
+			Pinch += FVector(0.f, 3.f, 7.f) * FMath::Sin(UE_PI * T.LeftToBow);
+			const FQuat Handle = FQuat::Slerp(AtStrap, AtBow, T.LeftToBow);
+			LeftRotation = FQuat::Slerp(OnShaft, Handle, T.LeftOff);
+			LeftWrist = FMath::Lerp(LeftWrist, Pinch + Handle.RotateVector(GripOffset), T.LeftOff);
+			LeftPole = FMath::Lerp(LeftPole, FVector(0.9f, -0.35f, -0.5f), T.LeftOff);
+		}
+		Rig.TwoBone(TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), LeftWrist, -FVector::YAxisVector, LeftPole);
 		if (C > 0.f)
 		{
 			const FQuat Natural = Rig.Global(LeftHand).GetRotation();
-			Rig.SetRotation(LeftHand, FQuat::Slerp(Natural, OnShaft * HandL.Inverse(), C));
+			Rig.SetRotation(LeftHand, FQuat::Slerp(Natural, LeftRotation * HandL.Inverse(), C));
 			// La izquierda viene relajada: solo se cierra para agarrar el fuste
 			Curl(Rig, TEXT("l"), Rig.Global(LeftHand).GetRotation() * HandL, 0.8f * C);
 		}
@@ -364,6 +379,7 @@ struct FVesnaAnimProxy : public FAnimInstanceProxy
 	FQuat HandR = FQuat::Identity;
 	FQuat HandL = FQuat::Identity;
 	FTransform SpineRef = FTransform::Identity;
+	FTransform PelvisRef = FTransform::Identity;
 
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override
 	{
@@ -378,6 +394,7 @@ struct FVesnaAnimProxy : public FAnimInstanceProxy
 			HandR = UVesnaAnimInstance::HandFrame(Body->GetSkeletalMeshAsset(), true);
 			HandL = UVesnaAnimInstance::HandFrame(Body->GetSkeletalMeshAsset(), false);
 			SpineRef = UVesnaAnimInstance::RefTransform(Body->GetSkeletalMeshAsset(), TEXT("spine_03"));
+			PelvisRef = UVesnaAnimInstance::RefTransform(Body->GetSkeletalMeshAsset(), TEXT("pelvis"));
 		}
 
 		const AActor* Owner = Anim->GetOwningActor();
@@ -390,7 +407,7 @@ struct FVesnaAnimProxy : public FAnimInstanceProxy
 	virtual bool Evaluate(FPoseContext& Output) override
 	{
 		Output.ResetToRefPose();
-		VesnaPose::Apply(Output.Pose, Targets, GripOffset, HandR, HandL, SpineRef);
+		VesnaPose::Apply(Output.Pose, Targets, GripOffset, HandR, HandL, SpineRef, PelvisRef);
 		return true;
 	}
 };
@@ -477,7 +494,13 @@ void UVesnaAnimInstance::UpdateTargets(float DeltaSeconds)
 	{
 		State.Weapon = Stance->GetWeapon();
 	}
-	const float DrawTarget = !bCombat ? 0.f : (State.Weapon != Stance->GetWeapon() ? VesnaGait::DrawSwitch : 1.f);
+	float DrawTarget = !bCombat ? 0.f : (State.Weapon != Stance->GetWeapon() ? VesnaGait::DrawSwitch : 1.f);
+	State.Attack = Stance->GetCombat().GetState();
+	if (Stance->GetCombat().IsBusy())
+	{
+		// No guarda ni cambia de arma a mitad de un golpe
+		DrawTarget = 1.f;
+	}
 	State.Draw = FMath::FInterpConstantTo(State.Draw, DrawTarget, DeltaSeconds, 1.f / VesnaGait::DrawTime);
 	State.Air = FMath::FInterpConstantTo(State.Air, bFalling ? 1.f : 0.f, DeltaSeconds, 5.f);
 	State.Time += DeltaSeconds;

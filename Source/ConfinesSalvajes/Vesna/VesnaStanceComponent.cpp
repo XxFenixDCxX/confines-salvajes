@@ -9,12 +9,14 @@
 #include "EnhancedInputComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Vesna/VesnaAnimInstance.h"
+#include "Vesna/VesnaBolt.h"
 
 UVesnaStanceComponent::UVesnaStanceComponent()
 {
@@ -36,6 +38,8 @@ UVesnaStanceComponent::UVesnaStanceComponent()
 	};
 	SwordMesh = Prop(TEXT("Espada"));
 	CrossbowMesh = Prop(TEXT("Ballesta"));
+	BoltMesh = Prop(TEXT("Virote"));
+	StringMesh = Prop(TEXT("Cuerda"));
 	const auto Crutch = [](const TCHAR* Name)
 	{
 		return TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(FString::Printf(
@@ -78,6 +82,20 @@ void UVesnaStanceComponent::BeginPlay()
 	}
 	SwordProp = CreateProp(SwordMesh, FTransform::Identity);
 	CrossbowProp = CreateProp(CrossbowMesh, FTransform::Identity);
+	BoltProp = CreateProp(BoltMesh, FTransform::Identity);
+	if (BoltProp)
+	{
+		BoltProp->SetUsingAbsoluteLocation(true);
+		BoltProp->SetUsingAbsoluteRotation(true);
+	}
+	for (int32 Side = 0; Side < 2 && CrossbowProp; ++Side)
+	{
+		if (UStaticMeshComponent* Piece = CreateProp(StringMesh, FTransform::Identity))
+		{
+			Piece->AttachToComponent(CrossbowProp, FAttachmentTransformRules::KeepRelativeTransform);
+			StringProps.Add(Piece);
+		}
+	}
 
 	CreateParts(GardenParts, GardenComponents);
 	CreateParts(MerchantParts, MerchantComponents);
@@ -96,6 +114,8 @@ void UVesnaStanceComponent::TickComponent(float DeltaTime, ELevelTick TickType, 
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	PlantCrutch();
 	PlaceWeapons();
+	PlaceBolt();
+	UpdateCombat(DeltaTime);
 	// Hasta que no recupera la muleta no puede correr
 	ApplySpeed();
 }
@@ -137,6 +157,120 @@ void UVesnaStanceComponent::PlaceWeapons()
 			? FTransform(Grip, Grip.RotateVector(GripOffset))
 			: VesnaGait::Sheath(Each).GetRelativeTransform(UVesnaAnimInstance::RefTransform(Mesh, Socket)));
 		Prop->SetVisibility(Look == EVesnaLook::Merchant);
+	}
+}
+
+void UVesnaStanceComponent::PlaceBolt()
+{
+	const ACharacter* Character = Cast<ACharacter>(GetOwner());
+	const UVesnaAnimInstance* Anim = Character ? Cast<UVesnaAnimInstance>(Character->GetMesh()->GetAnimInstance()) : nullptr;
+	if (!Anim || !CrossbowProp || !BoltProp)
+	{
+		return;
+	}
+
+	const FVesnaTargets& Targets = Anim->GetTargets();
+	const FVector Nock = VesnaGait::StringNock(Targets.StringDraw);
+	for (int32 Side = 0; Side < StringProps.Num(); ++Side)
+	{
+		const FVector Tip(VesnaGait::BowTipX, Side ? VesnaGait::BowTipY : -VesnaGait::BowTipY, VesnaGait::BowTipZ);
+		const FVector Along = Nock - Tip;
+		StringProps[Side]->SetRelativeTransform(FTransform(FQuat::FindBetweenVectors(FVector::ZAxisVector, Along),
+			Tip, FVector(1.f, 1.f, Along.Size() / 100.f)));
+		StringProps[Side]->SetVisibility(Look == EVesnaLook::Merchant);
+	}
+
+	const FTransform Bow = CrossbowProp->GetComponentTransform();
+	FQuat Rotation = Bow.GetRotation();
+	FVector At = Bow.TransformPosition(VesnaGait::BoltOnBow);
+	if (Targets.Bolt == EVesnaBolt::InHand)
+	{
+		// Sale de la correa con la punta abajo y va girando hasta quedar como en la ballesta
+		const USkeletalMeshComponent* Body = Character->GetMesh();
+		const FTransform Hand = Body->GetSocketTransform(TEXT("hand_l"));
+		const FQuat Grip = Hand.GetRotation() * UVesnaAnimInstance::HandFrame(Body->GetSkeletalMeshAsset(), false);
+		const FVector Pinch = Hand.GetLocation() - Grip.RotateVector(GripOffset);
+		const FQuat Down = FQuat::FindBetweenVectors(-FVector::XAxisVector, -FVector::UpVector);
+		Rotation = FQuat::Slerp(Down, Bow.GetRotation(), Targets.LeftToBow);
+		At = Pinch - Rotation.RotateVector(VesnaGait::BoltPinch);
+	}
+	BoltProp->SetWorldLocationAndRotation(At, Rotation);
+	BoltProp->SetVisibility(Look == EVesnaLook::Merchant && Targets.Bolt != EVesnaBolt::None);
+}
+
+void UVesnaStanceComponent::PressAttack()
+{
+	if (Stance == EVesnaStance::Combat)
+	{
+		Combat.PressAttack();
+	}
+}
+
+void UVesnaStanceComponent::UpdateCombat(float DeltaTime)
+{
+	ACharacter* Character = Cast<ACharacter>(GetOwner());
+	const UVesnaAnimInstance* Anim = Character ? Cast<UVesnaAnimInstance>(Character->GetMesh()->GetAnimInstance()) : nullptr;
+	if (!Anim)
+	{
+		return;
+	}
+
+	const bool bReady = Combat.IsBusy()
+		|| (Stance == EVesnaStance::Combat && Anim->GetWeapon() == Weapon && Anim->GetDraw() >= 0.999f);
+	if (const AController* Controller = Character->GetController())
+	{
+		Combat.SetAimPitch(FMath::Clamp(FRotator::NormalizeAxis(Controller->GetControlRotation().Pitch), -30.f, 35.f));
+	}
+	if (Combat.Update(DeltaTime, bReady, Anim->GetWeapon()))
+	{
+		ShootBolt();
+	}
+
+	const bool bAiming = Combat.IsAiming();
+	if (bAiming != bFacingCamera)
+	{
+		bFacingCamera = bAiming;
+		UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
+		Movement->bOrientRotationToMovement = !bAiming;
+		Movement->bUseControllerDesiredRotation = bAiming;
+	}
+}
+
+void UVesnaStanceComponent::ShootBolt()
+{
+	ACharacter* Character = Cast<ACharacter>(GetOwner());
+	if (!Character || !CrossbowProp)
+	{
+		return;
+	}
+
+	const FTransform Bow = CrossbowProp->GetComponentTransform();
+	const FVector From = Bow.TransformPosition(VesnaGait::BoltOnBow);
+	FVector Direction = Bow.GetRotation().RotateVector(-FVector::XAxisVector);
+	if (const APlayerController* Player = Cast<APlayerController>(Character->GetController()))
+	{
+		// Va hacia lo que está en el centro de la pantalla, si la ballesta apunta más o menos hacia allí
+		FVector Eye;
+		FRotator View;
+		Player->GetPlayerViewPoint(Eye, View);
+		FVector Goal = Eye + View.Vector() * 5000.f;
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(VesnaAim), false, Character);
+		if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, Goal, ECC_Visibility, Params))
+		{
+			Goal = Hit.ImpactPoint;
+		}
+		const FVector Wanted = (Goal - From).GetSafeNormal();
+		if (FVector::DotProduct(Wanted, Direction) > FMath::Cos(FMath::DegreesToRadians(20.f)))
+		{
+			Direction = Wanted;
+		}
+	}
+	AVesnaBolt::Shoot(*Character, BoltMesh.LoadSynchronous(), From, Direction * BoltSpeed);
+	// El de la ballesta ya es el que vuela: que no se vean dos este fotograma
+	if (BoltProp)
+	{
+		BoltProp->SetVisibility(false);
 	}
 }
 
@@ -223,6 +357,14 @@ void UVesnaStanceComponent::SetWantsToRun(bool bNewWantsToRun)
 
 float UVesnaStanceComponent::GetTargetSpeed() const
 {
+	if (Combat.IsBusy())
+	{
+		return 0.f;
+	}
+	if (Combat.IsAiming())
+	{
+		return AimWalkSpeed;
+	}
 	if (Stance == EVesnaStance::Combat)
 	{
 		return CombatWalkSpeed;
@@ -242,7 +384,14 @@ void UVesnaStanceComponent::BindInput(UEnhancedInputComponent* Input)
 		ToggleStanceAction = NewObject<UInputAction>(this, TEXT("IA_VesnaToggleStance"));
 		SwordAction = NewObject<UInputAction>(this, TEXT("IA_VesnaSword"));
 		CrossbowAction = NewObject<UInputAction>(this, TEXT("IA_VesnaCrossbow"));
+		AttackAction = NewObject<UInputAction>(this, TEXT("IA_VesnaAttack"));
+		AimAction = NewObject<UInputAction>(this, TEXT("IA_VesnaAim"));
 		MappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Vesna"));
+
+		MappingContext->MapKey(AttackAction, EKeys::LeftMouseButton);
+		MappingContext->MapKey(AttackAction, EKeys::Gamepad_RightTrigger);
+		MappingContext->MapKey(AimAction, EKeys::RightMouseButton);
+		MappingContext->MapKey(AimAction, EKeys::Gamepad_LeftTrigger);
 
 		MappingContext->MapKey(RunAction, EKeys::LeftShift);
 		MappingContext->MapKey(RunAction, EKeys::Gamepad_LeftThumbstick);
@@ -254,6 +403,12 @@ void UVesnaStanceComponent::BindInput(UEnhancedInputComponent* Input)
 		MappingContext->MapKey(CrossbowAction, EKeys::Gamepad_DPad_Right);
 	}
 
+	Input->BindAction(AttackAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::PressAttack);
+	Input->BindAction(AttackAction, ETriggerEvent::Completed, this, &UVesnaStanceComponent::ReleaseAttack);
+	Input->BindAction(AttackAction, ETriggerEvent::Canceled, this, &UVesnaStanceComponent::ReleaseAttack);
+	Input->BindAction(AimAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::StartAiming);
+	Input->BindAction(AimAction, ETriggerEvent::Completed, this, &UVesnaStanceComponent::StopAiming);
+	Input->BindAction(AimAction, ETriggerEvent::Canceled, this, &UVesnaStanceComponent::StopAiming);
 	Input->BindAction(RunAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::StartRunning);
 	Input->BindAction(RunAction, ETriggerEvent::Completed, this, &UVesnaStanceComponent::StopRunning);
 	Input->BindAction(RunAction, ETriggerEvent::Canceled, this, &UVesnaStanceComponent::StopRunning);
