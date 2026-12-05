@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Vesna/VesnaClimbComponent.h"
 #include "Vesna/VesnaStanceComponent.h"
 
 namespace VesnaPose
@@ -325,7 +326,7 @@ namespace VesnaPose
 		Rig.Rotate(TEXT("clavicle_l"), Roll(-T.HikeLeft));
 
 		// Pierna izquierda
-		Rig.TwoBone(TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), T.Ankle, FVector::YAxisVector, FVector(0.1f, 1.f, 0.f));
+		Rig.TwoBone(TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l"), T.Ankle, FVector::YAxisVector, T.KneePole);
 		Rig.SetRotation(Foot, Pitch(T.FootPitch) * Yaw(-4.f) * FootRef);
 		Rig.Rotate(TEXT("ball_l"), Pitch(-T.ToeBend));
 
@@ -376,12 +377,25 @@ namespace VesnaPose
 				RightPole = FMath::Lerp(RightPole, FVector(-0.45f, -1.f, 0.f), T.RightOpen);
 			}
 		}
+		FQuat RightTurn = RightRotation;
+		float RightOpen = T.RightOpen;
+		// Cuánto se deja la muñeca derecha como caiga
+		float RightLimp = T.RightOpen;
+		if (const FVesnaClimbHand& Climb = T.ClimbRight; Climb.Weight > 0.f)
+		{
+			const FQuat Goal = HandOnBar(Climb.Thumb, Climb.Fingers, true);
+			RightTurn = FQuat::Slerp(RightTurn, Goal, Climb.Weight);
+			RightWrist = FMath::Lerp(RightWrist, Climb.Grip - Goal.RotateVector(GripOffset), Climb.Weight);
+			RightPole = FMath::Lerp(RightPole.GetSafeNormal(), Climb.Pole.GetSafeNormal(), Climb.Weight);
+			RightOpen = FMath::Lerp(RightOpen, Climb.Fingering, Climb.Weight);
+			RightLimp *= 1.f - Climb.Weight;
+		}
 		Rig.TwoBone(TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r"), RightWrist, -FVector::YAxisVector, RightPole);
 		// La mano derecha ya viene cerrada sobre el mango en la malla
-		Rig.SetRotation(Hand, FQuat::Slerp(RightRotation * HandR.Inverse(), Rig.Global(Hand).GetRotation(), T.RightOpen));
-		if (T.RightOpen > 0.f)
+		Rig.SetRotation(Hand, FQuat::Slerp(RightTurn * HandR.Inverse(), Rig.Global(Hand).GetRotation(), RightLimp));
+		if (RightOpen > 0.f)
 		{
-			RelaxRightHand(Rig, HandR, HandL, T.RightOpen);
+			RelaxRightHand(Rig, HandR, HandL, RightOpen);
 		}
 
 		// Brazo izquierdo: libre, o abrazando la muleta bajo la axila y agarrando el fuste
@@ -459,6 +473,17 @@ namespace VesnaPose
 			LeftPole = FMath::Lerp(LeftPole, FVector(0.9f, -0.35f, -0.5f), T.LeftOff);
 			Turn = FMath::Lerp(Turn, C, T.LeftOff);
 			Grasp = FMath::Lerp(Grasp, 0.8f * C, T.LeftOff);
+		}
+		if (const FVesnaClimbHand& Climb = T.ClimbLeft; Climb.Weight > 0.f)
+		{
+			const FQuat Goal = HandOnBar(Climb.Thumb, Climb.Fingers, false);
+			LeftWrist = FMath::Lerp(LeftWrist, Climb.Grip + Goal.RotateVector(GripOffset), Climb.Weight);
+			LeftPole = FMath::Lerp(LeftPole.GetSafeNormal(), Climb.Pole.GetSafeNormal(), Climb.Weight);
+			Rig.TwoBone(TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), LeftWrist, -FVector::YAxisVector, LeftPole);
+			const FQuat Natural = Rig.Global(LeftHand).GetRotation();
+			Rig.SetRotation(LeftHand, FQuat::Slerp(Natural, Goal * HandL.Inverse(), Climb.Weight));
+			Curl(Rig, TEXT("l"), Rig.Global(LeftHand).GetRotation() * HandL, Climb.Fingering * Climb.Weight);
+			return;
 		}
 		Rig.TwoBone(TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"), LeftWrist, -FVector::YAxisVector, LeftPole);
 		if (C > 0.f)
@@ -573,6 +598,19 @@ void UVesnaAnimInstance::UpdateTargets(float DeltaSeconds)
 	if (!Stance)
 	{
 		Targets = VesnaGait::Evaluate(State);
+		return;
+	}
+
+	const UVesnaClimbComponent* Climb = Character->FindComponentByClass<UVesnaClimbComponent>();
+	if (Climb && Climb->IsClimbing())
+	{
+		// La trepada marca toda la pose; al acabar queda agachada, rodilla en tierra y con la muleta al lado
+		State.Time += DeltaSeconds;
+		State.Move = State.Run = State.Draw = State.Air = State.Phase = 0.f;
+		State.Crouch = State.Kneel = 1.f;
+		State.Attack = Stance->GetCombat().GetState();
+		FootGround = CrutchGround = 0.f;
+		Targets = Climb->GetFrame().Targets;
 		return;
 	}
 

@@ -207,7 +207,7 @@ void UVesnaStanceComponent::PlaceBolt()
 
 void UVesnaStanceComponent::PressCrouch()
 {
-	if (Combat.IsBusy())
+	if (Combat.IsBusy() || bLocked)
 	{
 		return;
 	}
@@ -285,7 +285,7 @@ void UVesnaStanceComponent::UpdatePosture(float DeltaTime)
 
 void UVesnaStanceComponent::PressAttack()
 {
-	if (Stance == EVesnaStance::Combat)
+	if (Stance == EVesnaStance::Combat && !bLocked)
 	{
 		Combat.PressAttack();
 	}
@@ -402,7 +402,7 @@ void UVesnaStanceComponent::PlantCrutch()
 		Tip = FMath::Lerp(Tip, Body->GetComponentTransform().TransformPosition(Targets.LaidTip), Lay);
 	}
 	const FVector Axis = (Top - Tip).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-	const FVector Facing = FMath::Lerp(Character->GetActorForwardVector(), Character->GetActorRightVector(), Lay);
+	const FVector Facing = FMath::Lerp(Character->GetActorForwardVector(), Character->GetActorRightVector(), FMath::Max(Lay, Targets.CrutchTurn));
 	const FQuat Rotation = FRotationMatrix::MakeFromZY(Axis, Facing).ToQuat();
 
 	const FVector Size(1.f, 1.f, Scale);
@@ -439,12 +439,16 @@ void UVesnaStanceComponent::SetStance(EVesnaStance NewStance)
 
 void UVesnaStanceComponent::ToggleStance()
 {
+	if (bLocked)
+	{
+		return;
+	}
 	SetStance(Stance == EVesnaStance::Movement ? EVesnaStance::Combat : EVesnaStance::Movement);
 }
 
 void UVesnaStanceComponent::DrawWeapon(EVesnaWeapon NewWeapon)
 {
-	if (Look == EVesnaLook::Gardens)
+	if (Look == EVesnaLook::Gardens || bLocked)
 	{
 		return;
 	}
@@ -456,7 +460,7 @@ void UVesnaStanceComponent::SetWantsToRun(bool bNewWantsToRun)
 {
 	bWantsToRun = bNewWantsToRun;
 	// Echar a correr la levanta
-	if (bWantsToRun && CanRun() && Posture != EVesnaPosture::Standing)
+	if (bWantsToRun && CanRun() && !bLocked && Posture != EVesnaPosture::Standing)
 	{
 		SetPosture(EVesnaPosture::Standing);
 	}

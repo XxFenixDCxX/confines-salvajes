@@ -17,6 +17,8 @@ else:
 #include "Components/CapsuleComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Vesna/VesnaBolt.h"
+#include "Vesna/VesnaClimbComponent.h"
+#include "Engine/StaticMeshActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PointLightComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -151,6 +153,86 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 		}
 		if (F >= 60) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
 		if (F > 1130) FPlatformMisc::RequestExit(false);
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaTrepar")))
+	{
+		// Cuatro bordes: a la cintura, alto, el maximo con la espada en la mano y uno muy bajo.
+		// Con -VesnaCerca la camara sigue las manos de cerca
+		const bool bClose = FParse::Param(FCommandLine::Get(), TEXT("VesnaCerca"));
+		UVesnaClimbComponent* Climb = C->FindComponentByClass<UVesnaClimbComponent>();
+		static AStaticMeshActor* Block = nullptr; static float H = 0.f; static float Side = 1.f; static int32 Part = -1;
+		const int32 Starts[] = { 60, 400, 760, 1160 }; const float Heights[] = { 90.f, 175.f, 205.f, 50.f };
+		const FVector Ahead = Face.Vector(), Right = FRotationMatrix(Face).GetUnitAxis(EAxis::Y);
+		const FVector Floor = Start - FVector(0, 0, C->GetSimpleCollisionHalfHeight());
+		static FVector Ground;
+		if (F == 56) Ground = Start - FVector(0, 0, C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		if (F == 55) PC->SetControlRotation(Face);
+		for (int32 I = 0; I < 4; ++I)
+		{
+			if (F == Starts[I])
+			{
+				Part = I; H = Heights[I]; Side = I == 1 ? -1.f : 1.f;
+				C->SetActorLocationAndRotation(Start, Face);
+				if (Block) Block->Destroy();
+				Block = C->GetWorld()->SpawnActor<AStaticMeshActor>(Ground + Ahead * (115.f + 110.f) + FVector(0, 0, H * 0.5f), Face);
+				Block->SetMobility(EComponentMobility::Movable);
+				Block->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+				Block->SetActorScale3D(FVector(2.2f, 1.8f, H / 100.f));
+				Block->Tags.Add(UVesnaClimbComponent::LedgeTag);
+				if (I == 2) Stance->DrawWeapon(EVesnaWeapon::Sword);
+			}
+			if (F == Starts[I] + (I == 2 ? 45 : 10))
+			{
+				const bool bOk = Climb->TryClimb();
+				UE_LOG(LogTemp, Warning, TEXT("TREPA %d intento %.0f %d"), F, H, bOk ? 1 : 0);
+			}
+		}
+		if (Part < 0) return;
+		if (F == 56 || F == 61)
+		{
+			static bool bLit = false;
+			if (!bLit)
+			{
+				bLit = true;
+				UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
+				Fill->SetupAttachment(Cam->GetRootComponent());
+				Fill->RegisterComponent();
+				Fill->SetIntensityUnits(ELightUnits::Candelas);
+				Fill->SetIntensity(bClose ? 8.f : 45.f);
+				Fill->SetAttenuationRadius(1500.f);
+				Fill->SetCastShadows(false);
+			}
+		}
+		const FVector Wall = Ground + Ahead * 115.f;
+		const USkeletalMeshComponent* M = C->GetMesh();
+		const FVector From = (-Ahead * 0.35f + Right * 0.94f * Side).GetSafeNormal();
+		FVector Look = Wall + FVector(0, 0, H * 0.5f + 82.f) + Ahead * 15.f;
+		FVector Eye = Look + From * (690.f + H * 0.7f) + FVector(0, 0, 130.f);
+		if (bClose)
+		{
+			const FVector HandR = M->GetSocketLocation(TEXT("hand_r")), HandL = M->GetSocketLocation(TEXT("hand_l"));
+			Look = (HandR + HandL) * 0.5f;
+			Eye = Look + (-Ahead * 0.6f + Right * 0.6f * Side + FVector(0, 0, 0.55f)).GetSafeNormal() * (140.f + FVector::Dist(HandR, HandL) * 1.2f);
+		}
+		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
+		PC->SetViewTarget(Cam);
+		if (Climb->IsClimbing() && F % 5 == 0)
+		{
+			const FVesnaTargets& T = Climb->GetFrame().Targets;
+			const FQuat QR = UVesnaAnimInstance::HandFrame(M->GetSkeletalMeshAsset(), true);
+			const FQuat QL = UVesnaAnimInstance::HandFrame(M->GetSkeletalMeshAsset(), false);
+			const FTransform HR = M->GetSocketTransform(TEXT("hand_r"), RTS_Component), HL = M->GetSocketTransform(TEXT("hand_l"), RTS_Component);
+			const FVector FistR = HR.TransformPosition(QR.RotateVector(Stance->GripOffset));
+			const FVector FistL = HL.GetLocation() - (HL.GetRotation() * QL).RotateVector(Stance->GripOffset);
+			UE_LOG(LogTemp, Warning, TEXT("TREPA %d der %.1f/%.2f izq %.1f/%.2f pie %.1f raiz %s"), F, FVector::Dist(FistR, T.ClimbRight.Grip), T.ClimbRight.Weight,
+				FVector::Dist(FistL, T.ClimbLeft.Grip), T.ClimbLeft.Weight, FVector::Dist(M->GetSocketTransform(TEXT("foot_l"), RTS_Component).GetLocation(), T.Ankle),
+				*Climb->GetFrame().Root.ToCompactString());
+		}
+		if (F % 30 == 0) UE_LOG(LogTemp, Warning, TEXT("TREPA %d ocupada %d pies %.1f avance %.1f"), F, Climb->IsBusy() ? 1 : 0,
+			C->GetActorLocation().Z - C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - Ground.Z, FVector::DotProduct(C->GetActorLocation() - Wall, Ahead));
+		if (F >= 60) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
+		if (F > 1460) FPlatformMisc::RequestExit(false);
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaRecarga")))

@@ -68,6 +68,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Vesna")
 	void ToggleStance();
 
+	/** Trepando no atiende a los botones de armas, atacar, agacharse ni correr */
+	void SetLocked(bool bNewLocked) { bLocked = bNewLocked; bCrouchHeld = false; }
+
 	/** Elige un arma y la saca (si ya empuñaba la otra, la cambia) */
 	void DrawWeapon(EVesnaWeapon NewWeapon);
 
@@ -248,6 +251,7 @@ private:
 	EVesnaLook Look = EVesnaLook::Merchant;
 
 	bool bWantsToRun = false;
+	bool bLocked = false;
 
 	EVesnaWeapon Weapon = EVesnaWeapon::Sword;
 

@@ -12,6 +12,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
 #include "ConfinesSalvajes.h"
+#include "Vesna/VesnaClimbComponent.h"
 #include "Vesna/VesnaStanceComponent.h"
 
 AConfinesSalvajesCharacter::AConfinesSalvajesCharacter()
@@ -50,6 +51,7 @@ AConfinesSalvajesCharacter::AConfinesSalvajesCharacter()
 
 	// Vesna: la velocidad real la decide el modo actual
 	StanceComponent = CreateDefaultSubobject<UVesnaStanceComponent>(TEXT("StanceComponent"));
+	ClimbComponent = CreateDefaultSubobject<UVesnaClimbComponent>(TEXT("ClimbComponent"));
 
 	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character) 
 	// are set in the derived blueprint asset named ThirdPersonCharacter (to avoid direct content references in C++)
@@ -61,7 +63,7 @@ void AConfinesSalvajesCharacter::SetupPlayerInputComponent(UInputComponent* Play
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent)) {
 		
 		// Jumping
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &AConfinesSalvajesCharacter::DoJumpStart);
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
 
 		// Moving
@@ -107,14 +109,14 @@ void AConfinesSalvajesCharacter::Look(const FInputActionValue& Value)
 
 bool AConfinesSalvajesCharacter::CanJumpInternal_Implementation() const
 {
-	return !StanceComponent->GetCombat().IsBusy() && StanceComponent->GetPosture() == EVesnaPosture::Standing
+	return !ClimbComponent->IsBusy() && !StanceComponent->GetCombat().IsBusy() && StanceComponent->GetPosture() == EVesnaPosture::Standing
 		&& Super::CanJumpInternal_Implementation();
 }
 
 void AConfinesSalvajesCharacter::DoMove(float Right, float Forward)
 {
 	// Mientras golpea o recarga no se mueve; apuntando solo avanza, hacia donde apunta
-	if (StanceComponent->GetCombat().IsBusy())
+	if (StanceComponent->GetCombat().IsBusy() || ClimbComponent->IsBusy())
 	{
 		return;
 	}
@@ -154,8 +156,11 @@ void AConfinesSalvajesCharacter::DoLook(float Yaw, float Pitch)
 
 void AConfinesSalvajesCharacter::DoJumpStart()
 {
-	// signal the character to jump
-	Jump();
+	// Ante un borde trepable, trepa; si no, salta
+	if (!ClimbComponent->IsBusy() && !ClimbComponent->TryClimb())
+	{
+		Jump();
+	}
 }
 
 void AConfinesSalvajesCharacter::DoJumpEnd()

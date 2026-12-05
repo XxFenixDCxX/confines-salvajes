@@ -98,6 +98,18 @@ struct FVesnaGaitState
 	}
 };
 
+/** Una mano trepando: sustituye a lo que haga la postura según Weight */
+struct FVesnaClimbHand
+{
+	float Weight = 0.f;
+	/** Centro del puño, pulgar y nudillos, en el espacio de la malla */
+	FVector Grip = FVector::ZeroVector;
+	FVector Thumb = FVector::YAxisVector, Fingers = -FVector::ZAxisVector;
+	FVector Pole = -FVector::YAxisVector;
+	/** Derecha: 0 = puño cerrado, 1 = abierta. Izquierda: cuánto cierra los dedos */
+	float Fingering = 0.f;
+};
+
 /** Salida: lo que la pose tiene que cumplir */
 struct FVesnaTargets
 {
@@ -116,6 +128,14 @@ struct FVesnaTargets
 	float FootPitch = 0.f;
 	/** Doblez de los dedos para que sigan apoyados al levantar el talón */
 	float ToeBend = 0.f;
+
+	/** Hacia dónde va la rodilla izquierda */
+	FVector KneePole = FVector(0.1f, 1.f, 0.f);
+
+	/** Trepando, las manos van adonde marca VesnaClimb */
+	FVesnaClimbHand ClimbRight, ClimbLeft;
+	/** Cuánto se atraviesa el travesaño de la muleta, como cuando está tumbada */
+	float CrutchTurn = 0.f;
 
 	/** Muñón derecho: positivo hacia delante / hacia fuera (grados) */
 	float StumpFlex = 0.f, StumpAbduct = 0.f;

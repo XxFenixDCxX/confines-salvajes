@@ -130,11 +130,25 @@ Hecho y **aprobado en vídeo** (2026-12-05), como base del sigilo. Reptar queda 
 - Sin probar a mano por el usuario: `C` y `B`.
 
 ### Trepar
-Propuesta **aprobada** (2026-12-05), sin construir. `Espacio` ante un borde marcado como trepable; si
-lleva arma la guarda. Se arrima; alarga la muleta, la sube y la deja tumbada arriba; agarra el borde con
-las dos manos (saltito si es alto); se iza a pulso empujando con el pie; mete el codo, rueda la cadera y
-sube la pierna; recoge la muleta y se levanta con ella. Dos alturas: hasta la cintura (se sienta y gira
-las piernas) y hasta unos 2 m.
+Hecho y **aprobado en vídeo** (2026-12-05). `Espacio` ante un borde trepable; sin borde, salta como siempre.
+Si lleva arma la guarda, se levanta si estaba agachada y se arrima. Mientras trepa no atiende a nada más.
+
+| Altura del borde | Movimiento |
+|---|---|
+| 45–110 cm (hasta la cintura) | Levanta la muleta de lado, la deja arriba, se vuelve de espaldas, se sienta en el borde y gira la pierna; coge la muleta, la arrastra adentro y queda rodilla en tierra |
+| 111–205 cm | Alarga la muleta y la sube (saltito si no llega), agarra el canto (otro saltito por encima de 180), se iza empujando con el pie, mete el codo, rueda sobre la cadera arrastrando la muleta y recoge la rodilla |
+
+Al final recoge la muleta con el gesto de rodilla a tierra y se pone en pie.
+
+- **Marcar un borde**: etiqueta de actor `Trepable`. Además pide cara de frente (hasta 50°), arriba plano,
+  150 cm de fondo libre y hueco para ponerse en pie.
+- La muleta nunca se mueve sola ni entra en la pared: se queda donde la suelta y solo la mueve la mano
+  que la agarra (lo comprueba `Vesna.Trepar`).
+- `Vesna/VesnaClimb`: posturas de paso por código en el espacio del borde. `Vesna/VesnaClimbComponent`:
+  busca el borde, la arrima y mueve el cuerpo.
+- Captura: `-VesnaShots -VesnaTrepar` (con `-VesnaCerca`, las manos). Crea los bloques al vuelo.
+  Vídeo local: `Saved/vesna-trepar.mp4`.
+- Todavía no hay bordes marcados en ningún nivel. Sin probar a mano por el usuario: `Espacio` y el mando.
 
 ### Dashboard (`docs/`)
 Dejar reflejado todo lo hecho y añadir vistas previas de cómo se va viendo. Ojo:

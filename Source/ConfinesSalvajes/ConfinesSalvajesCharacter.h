@@ -11,6 +11,7 @@ class USpringArmComponent;
 class UCameraComponent;
 class UInputAction;
 class UVesnaStanceComponent;
+class UVesnaClimbComponent;
 struct FInputActionValue;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
@@ -35,6 +36,10 @@ class AConfinesSalvajesCharacter : public ACharacter
 	/** Modo combate / modo movimiento de Vesna */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	UVesnaStanceComponent* StanceComponent;
+
+	/** Vesna: trepar a los bordes marcados */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	UVesnaClimbComponent* ClimbComponent;
 	
 protected:
 

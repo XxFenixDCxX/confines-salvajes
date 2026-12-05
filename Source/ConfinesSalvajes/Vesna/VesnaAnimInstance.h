@@ -35,6 +35,12 @@ public:
 	/** Ni agachándose ni apoyando la rodilla a medias */
 	bool IsSettled() const { return State.Kneel <= 0.f || State.Kneel >= 1.f; }
 	EVesnaWeapon GetWeapon() const { return State.Weapon; }
+	/** Con la muleta en la mano y en pie: ya puede ir a trepar */
+	bool IsReadyToClimb() const { return State.Draw <= 0.f && State.Kneel <= 0.f && State.Crouch <= 0.f; }
+	/** Parada del todo, en la postura de reposo */
+	bool IsStill() const { return State.Move <= 0.02f && State.Air <= 0.f; }
+	/** Reloj de la respiración (s) */
+	float GetClock() const { return State.Time; }
 
 	/** Avanza la zancada y calcula los objetivos (lo llama el proxy antes de evaluar) */
 	void UpdateTargets(float DeltaSeconds);

@@ -6,9 +6,15 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Vesna/VesnaClimb.h"
+#include "Vesna/VesnaClimbComponent.h"
 #include "Vesna/VesnaCombat.h"
 #include "Vesna/VesnaGait.h"
 #include "Vesna/VesnaStanceComponent.h"
@@ -244,6 +250,110 @@ bool FVesnaCombatTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("La cuerda sigue en el gancho"), Nock.Equals(VesnaGait::BeltHook, 0.1f));
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVesnaClimbTest, "ConfinesSalvajes.Vesna.Trepar",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVesnaClimbTest::RunTest(const FString& Parameters)
+{
+	for (const float Height : { 45.f, 90.f, 110.f, 111.f, 150.f, 180.f, 205.f })
+	{
+		const float Duration = VesnaClimb::Duration(Height);
+		const auto OnLedge = [](const VesnaClimb::FFrame& Frame, const FVector& Point)
+		{
+			return Frame.Root + FQuat(FVector::ZAxisVector, FMath::DegreesToRadians(Frame.Yaw)).RotateVector(Point);
+		};
+		VesnaClimb::FFrame Before = VesnaClimb::Evaluate(Height, 0.f, 0.f);
+		float Jump = 0.f, Through = 0.f, Stuck = 0.f, Alone = 0.f;
+		for (float Time = 1.f / 60.f; Time <= Duration; Time += 1.f / 60.f)
+		{
+			const VesnaClimb::FFrame Now = VesnaClimb::Evaluate(Height, Time, 0.f);
+			const FVector Foot = OnLedge(Now, Now.Targets.Ankle);
+			Jump = FMath::Max3(Jump, static_cast<float>(FVector::Dist(Foot, OnLedge(Before, Before.Targets.Ankle))),
+				static_cast<float>(FVector::Dist(Now.Root, Before.Root)));
+			for (const bool bRight : { true, false })
+			{
+				const FVesnaClimbHand& Hand = bRight ? Now.Targets.ClimbRight : Now.Targets.ClimbLeft;
+				const FVesnaClimbHand& Last = bRight ? Before.Targets.ClimbRight : Before.Targets.ClimbLeft;
+				if (Hand.Weight > 0.99f && Last.Weight > 0.99f)
+				{
+					Jump = FMath::Max(Jump, static_cast<float>(FVector::Dist(OnLedge(Now, Hand.Grip), OnLedge(Before, Last.Grip))));
+				}
+			}
+			if (Foot.Y > 0.f)
+			{
+				Through = FMath::Max(Through, static_cast<float>(Height + 4.f - Foot.Z));
+			}
+			// La muleta: ni dentro de la pared, ni moviéndose sola una vez tumbada
+			const FVesnaTargets& T = Now.Targets;
+			const FVector Fist = FMath::Lerp(T.CrutchGrip, T.ClimbRight.Grip, T.ClimbRight.Weight);
+			const FVector Top = OnLedge(Now, FMath::Lerp(Fist, T.LaidTop, T.CrutchLay));
+			const FVector Tip = OnLedge(Now, FMath::Lerp(T.CrutchTip, T.LaidTip, T.CrutchLay));
+			for (int32 Step = 0; Step <= 50; ++Step)
+			{
+				const FVector Point = FMath::Lerp(Tip, Top, Step / 50.f);
+				if (Point.Y > 1.f)
+				{
+					Stuck = FMath::Max(Stuck, static_cast<float>(Height - 1.f - Point.Z));
+				}
+			}
+			if (T.CrutchLay >= 0.999f && Before.Targets.CrutchLay >= 0.999f && Time < Duration - 0.05f
+				&& !OnLedge(Now, T.LaidTop).Equals(OnLedge(Before, Before.Targets.LaidTop), 0.05f))
+			{
+				Alone = FMath::Max(Alone, static_cast<float>(FVector::Dist(Fist, T.LaidTop + FVector(0.f, 0.f, 2.f))));
+			}
+			Before = Now;
+		}
+		TestTrue(FString::Printf(TEXT("Trepar %.0f: la muleta no atraviesa la pared (%.1f)"), Height, Stuck), Stuck <= 0.f);
+		TestTrue(FString::Printf(TEXT("Trepar %.0f: tumbada, solo se mueve en la mano (%.1f)"), Height, Alone), Alone < 1.5f);
+		TestTrue(FString::Printf(TEXT("Trepar %.0f: sin saltos (%.1f)"), Height, Jump), Jump < 8.f);
+		TestTrue(FString::Printf(TEXT("Trepar %.0f: el pie no atraviesa lo de arriba (%.1f)"), Height, Through), Through <= 0.f);
+
+		const VesnaClimb::FFrame End = VesnaClimb::Evaluate(Height, Duration, 0.f);
+		TestTrue(TEXT("Acaba arriba, de cara adentro"), End.Root.Equals(FVector(0.f, VesnaClimb::EndDistance, Height), 0.1f) && FMath::IsNearlyZero(End.Yaw, 0.1f));
+		TestTrue(TEXT("Con la muleta tumbada a su lado"), End.Targets.CrutchLay >= 1.f
+			&& FMath::IsNearlyEqual(static_cast<float>(FVector::Dist(End.Targets.LaidTip, End.Targets.LaidTop)), VesnaGait::CrutchLength, 0.1f));
+		if (Height > VesnaClimb::WaistHeight)
+		{
+			// Mientras se iza, las dos manos no se mueven del canto
+			for (const float Time : { 2.8f, 3.5f, 4.2f })
+			{
+				const VesnaClimb::FFrame Frame = VesnaClimb::Evaluate(Height, Time, 0.f);
+				TestTrue(TEXT("Mano derecha en el canto"), OnLedge(Frame, Frame.Targets.ClimbRight.Grip).Equals(FVector(-21.f, 1.f, Height + 0.5f), 0.5f));
+				TestTrue(TEXT("Mano izquierda en el canto"), OnLedge(Frame, Frame.Targets.ClimbLeft.Grip).Equals(FVector(21.f, 1.f, Height + 0.5f), 0.5f));
+			}
+		}
+	}
+
+	// Solo se trepa a lo marcado, si no es demasiado alto
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	ACharacter* Character = World->SpawnActor<ACharacter>(FVector(0.f, 0.f, 1000.f), FRotator::ZeroRotator);
+	UVesnaClimbComponent* Climb = NewObject<UVesnaClimbComponent>(Character);
+	Climb->RegisterComponent();
+	const float Feet = 1000.f - Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	AStaticMeshActor* Block = World->SpawnActor<AStaticMeshActor>();
+	Block->SetMobility(EComponentMobility::Movable);
+	Block->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	const auto Size = [Block, Feet](float Height)
+	{
+		Block->SetActorScale3D(FVector(2.f, 2.f, Height / 100.f));
+		Block->SetActorLocation(FVector(180.f, 0.f, Feet + Height * 0.5f));
+	};
+	FVesnaLedge Ledge;
+	Size(150.f);
+	TestFalse(TEXT("Sin la etiqueta no se trepa"), Climb->FindLedge(Ledge));
+	Block->Tags.Add(UVesnaClimbComponent::LedgeTag);
+	TestTrue(TEXT("Marcado, sí"), Climb->FindLedge(Ledge));
+	TestEqual(TEXT("Mide la altura"), Ledge.Height, 150.f, 1.f);
+	TestTrue(TEXT("El canto está en la cara de la pared"), Ledge.Origin.Equals(FVector(80.f, 0.f, Feet), 1.f));
+	Size(240.f);
+	TestFalse(TEXT("Demasiado alto"), Climb->FindLedge(Ledge));
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
 	return true;
 }
 
