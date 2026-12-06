@@ -7,6 +7,10 @@
 #include "Hurgador/HurgadorPose.h"
 #include "CSHurgador.generated.h"
 
+class UBoxComponent;
+class UCapsuleComponent;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -14,7 +18,8 @@ class UStaticMeshComponent;
  *  La madriguera y su Hurgador. El frente del actor (+X) es la punta de la lágrima, por donde entran los surcos.
  *  Está oculto hasta que nota piel desnuda cerca, y entonces la sigue, o hasta que oye un ruido fuerte, y entonces
  *  va a por el sitio donde ha sonado. Tiembla la tierra, asoma, tantea y lanza el garfio a lo que tenga a su alcance.
- *  Si el garfio cierra sobre el tobillo de Vesna, tira de ella (UVesnaDragComponent). De momento no choca con nada.
+ *  Si el garfio cierra sobre el tobillo de Vesna, tira de ella (UVesnaDragComponent).
+ *  Sobre la boca no se puede andar, y asomado es sólido: las armas chocan con sus mallas y nadie lo atraviesa.
  */
 UCLASS()
 class CONFINESSALVAJES_API ACSHurgador : public AActor
@@ -66,8 +71,19 @@ public:
 	USceneComponent* GetForearmPiece() const;
 	/** Golpes en el brazo que sujeta */
 	void HitArm(int32 Count) { Mind.Hit(Count); }
+	/** Escondido herido: se le puede quemar. Ver FHurgadorMind */
+	bool IsWounded() const { return Mind.IsWounded(); }
+	void HoldStill(bool bHold) { Mind.HoldStill(bHold); }
+	void Ignite() { Mind.Ignite(); }
+	/** Ha muerto quemado: queda en el suelo y no vuelve */
+	bool IsDead() const { return Mind.IsDead(); }
 	/** Están todas las mallas */
 	bool HasModel() const;
+
+	/** Cuánto más allá del contorno de la lágrima llega el cierre de la boca: el aro entero y sitio para la contera (cm) */
+	static constexpr float MouthMargin = 36.f;
+	/** Ese punto del mundo cae sobre la boca de alguna madriguera */
+	static bool IsOverMouth(const UWorld& World, const FVector& Point);
 
 private:
 
@@ -77,6 +93,11 @@ private:
 	/** El garfio acaba de llegar: mira si ha cerrado sobre algún tobillo */
 	void Catch();
 	void ShakeGround();
+	/** Llamas, humo, resplandor y lo chamuscado de la muerte */
+	void ShowFire(float DeltaSeconds);
+	void Scorch(float Amount);
+	/** Aparta a quien haya quedado dentro de una parte que se mueve */
+	void Shove(float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> Den;
@@ -99,7 +120,52 @@ private:
 	TArray<TObjectPtr<UStaticMeshComponent>> Clods;
 
 	TArray<FVector> ClodHomes;
+
+	/** Un tramo sólido del cuerpo, sobre una de las piezas */
+	struct FSolid
+	{
+		const UStaticMeshComponent* Piece = nullptr;
+		FVector From = FVector::ZeroVector, To = FVector::ZeroVector;
+		float Radius = 0.f;
+		/** De qué brazo es; -1 la cabeza y el cuello */
+		int32 Arm = -1;
+	};
+	TArray<FSolid> Solids;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UCapsuleComponent>> Bodies;
+
+	/** El cerco invisible alrededor de la boca */
+	UPROPERTY()
+	TArray<TObjectPtr<UBoxComponent>> MouthWall;
 	FHurgadorMind Mind;
+
+	/** Dónde arde cuando muere: una pieza y un punto en ella */
+	struct FFlameSeat
+	{
+		const UStaticMeshComponent* Piece = nullptr;
+		FVector Offset = FVector::ZeroVector;
+		float Size = 1.f;
+	};
+	TArray<FFlameSeat> FlameSeats;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Flames;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> MouthFlames;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Smoke;
+	UPROPERTY()
+	TObjectPtr<UPointLightComponent> Glow;
+	/** Lo chamuscado: un color de cada material y el que tenía */
+	struct FScorch
+	{
+		TObjectPtr<UMaterialInstanceDynamic> Material;
+		FName Name;
+		FLinearColor Base;
+	};
+	TArray<FScorch> Scorches;
+	float Scorched = -1.f;
+	float FireClock = 0.f;
 	/** El último ruido oído (en el mundo) y cuánto le dura el interés */
 	FVector HeardAt = FVector::ZeroVector;
 	float HeardFor = 0.f;

@@ -1,6 +1,9 @@
 // Confines Salvajes
 
 #include "CoreMinimal.h"
+#include "Hurgador/HurgadorPose.h"
+#include "Vesna/VesnaBurnComponent.h"
+#include "Vesna/VesnaBurn.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -1216,6 +1219,173 @@ bool FVesnaBootTest::RunTest(const FString& Parameters)
 	Run(VesnaBoot::Total);
 	Stance->Revive();
 	TestTrue(TEXT("Al reaparecer vuelve calzada"), !Changer->IsBare() && !Character->ActorHasTag(ACSHurgador::BareSkinTag));
+
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FVesnaBurnTest, "ConfinesSalvajes.Vesna.Quema",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FVesnaBurnTest::RunTest(const FString& Parameters)
+{
+	constexpr float Step = 1.f / 60.f;
+	const FVesnaGaitState Idle;
+	const FVesnaTargets Base = VesnaGait::Evaluate(Idle);
+
+	// Empieza y acaba de pie, como estaba
+	for (const float End : { 0.f, VesnaBurn::Total })
+	{
+		const FVesnaTargets Pose = VesnaBurn::Pose(Idle, End);
+		TestTrue(FString::Printf(TEXT("En %.1f s está en pie"), End), Pose.PelvisOffset.Equals(Base.PelvisOffset, 0.1f)
+			&& Pose.ClimbRight.Weight < 0.01f && Pose.ClimbLeft.Weight < 0.01f && Pose.CrutchTip.Equals(Base.CrutchTip, 0.5f)
+			&& VesnaBurn::Forward(End) < 0.001f);
+	}
+
+	FVesnaTargets Last = VesnaBurn::Pose(Idle, 0.f);
+	FTransform LastBundle, LastCord;
+	VesnaBurn::Bundle(VesnaBurn::Reached, LastBundle, LastCord);
+	float Pelvis = 0.f, Right = 0.f, Left = 0.f, Tip = 0.f, Moved = 0.f, Held = 0.f, Pushing = 0.f, Ahead = -1000.f;
+	for (float Time = Step; Time <= VesnaBurn::Total; Time += Step)
+	{
+		const FVesnaTargets Pose = VesnaBurn::Pose(Idle, Time);
+		Pelvis = FMath::Max(Pelvis, static_cast<float>(FVector::Dist(Pose.PelvisOffset, Last.PelvisOffset)));
+		// El eslabón golpea deprisa: ahí no se mide
+		const bool bStriking = Time > VesnaBurn::Ready && Time < VesnaBurn::Strike2 + 0.12f;
+		if (!bStriking && Pose.ClimbRight.Weight > 0.99f && Last.ClimbRight.Weight > 0.99f)
+		{
+			Right = FMath::Max(Right, static_cast<float>(FVector::Dist(Pose.ClimbRight.Grip, Last.ClimbRight.Grip)));
+		}
+		if (Pose.ClimbLeft.Weight > 0.99f && Last.ClimbLeft.Weight > 0.99f)
+		{
+			Left = FMath::Max(Left, static_cast<float>(FVector::Dist(Pose.ClimbLeft.Grip, Last.ClimbLeft.Grip)));
+		}
+		Tip = FMath::Max(Tip, static_cast<float>(FVector::Dist(Pose.CrutchTip, Last.CrutchTip)));
+		if (Pose.CrutchLay >= 1.f)
+		{
+			Ahead = FMath::Max3(Ahead, static_cast<float>(Pose.LaidTip.Y), static_cast<float>(Pose.LaidTop.Y));
+		}
+		if (Time > VesnaBurn::Reached && Time <= VesnaBurn::Swallowed)
+		{
+			FTransform Bundle, Cord;
+			VesnaBurn::Bundle(Time, Bundle, Cord);
+			if (Time < VesnaBurn::Pushed)
+			{
+				Moved = FMath::Max(Moved, static_cast<float>(FVector::Dist(Bundle.GetLocation(), LastBundle.GetLocation())));
+			}
+			// Mientras lo lleva, la mano en el nudo; posado no se mueve solo
+			if (Time <= VesnaBurn::Placed)
+			{
+				Held = FMath::Max(Held, static_cast<float>(FVector::Dist(Cord.GetLocation(), Pose.ClimbLeft.Grip)));
+			}
+			else if (Time >= VesnaBurn::Gripped && Time <= VesnaBurn::Pushed)
+			{
+				Pushing = FMath::Max(Pushing, static_cast<float>(FVector::Dist(Cord.GetLocation(), Pose.ClimbRight.Grip)));
+			}
+			else if (Time > VesnaBurn::Placed + Step && Time < VesnaBurn::Gripped)
+			{
+				if (!Bundle.GetLocation().Equals(LastBundle.GetLocation(), 0.01f))
+				{
+					AddError(FString::Printf(TEXT("Posado, el hato no se mueve (%.2f s)"), Time));
+				}
+			}
+			LastBundle = Bundle;
+		}
+		Last = Pose;
+	}
+	TestTrue(FString::Printf(TEXT("La cadera no salta (%.1f cm)"), Pelvis), Pelvis < 3.f);
+	TestTrue(FString::Printf(TEXT("Las manos no saltan (%.1f y %.1f cm)"), Right, Left), Right < 6.f && Left < 6.f);
+	TestTrue(FString::Printf(TEXT("La contera no salta (%.1f cm)"), Tip), Tip < 9.f);
+	TestTrue(FString::Printf(TEXT("El hato no salta mientras lo lleva o lo empuja (%.1f cm)"), Moved), Moved < 4.f);
+	TestTrue(FString::Printf(TEXT("La mano no suelta el nudo al llevarlo ni al empujarlo (%.1f y %.1f cm)"), Held, Pushing), Held < 3.f && Pushing < 8.f);
+	TestTrue(FString::Printf(TEXT("La muleta queda tumbada hacia atrás, lejos de la boca (%.0f cm por delante)"), Ahead), Ahead < 25.f);
+	{
+		FVesnaTargets Hit = VesnaBurn::Pose(Idle, VesnaBurn::Strike2);
+		FTransform Flint, Steel, Bundle, Cord;
+		VesnaBurn::Tools(Hit, Flint, Steel);
+		const float Gap = FVector::Dist(Steel.TransformPosition(FVector(5.f, 0.f, 0.f)), Flint.GetLocation());
+		TestTrue(FString::Printf(TEXT("El eslabón llega al pedernal (%.1f cm)"), Gap), Gap < 7.f);
+		TestTrue(TEXT("Prende con el segundo golpe, no antes"), VesnaBurn::Fire(VesnaBurn::Strike2) <= 0.f
+			&& VesnaBurn::Fire(VesnaBurn::Swallowed) > 0.99f);
+		VesnaBurn::Bundle(VesnaBurn::Swallowed, Bundle, Cord);
+		TestTrue(FString::Printf(TEXT("Acaba dentro de la boca, bajo el suelo (a %.0f cm por delante y %.0f de alto)"),
+			Bundle.GetLocation().Y, Bundle.GetLocation().Z), Bundle.GetLocation().Y > VesnaBurn::StandOff - VesnaBurn::Lean + 10.f
+			&& Bundle.GetLocation().Z < -10.f);
+	}
+
+	// En un mundo: solo con el Hurgador herido; va a un costado sin pisar la boca, lo prende y se queda sin hato
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	AStaticMeshActor* Floor = World->SpawnActor<AStaticMeshActor>(FVector(0.f, 0.f, -50.f), FRotator::ZeroRotator);
+	Floor->SetMobility(EComponentMobility::Movable);
+	Floor->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Floor->SetActorScale3D(FVector(30.f, 30.f, 1.f));
+	ACSHurgador* Hurgador = World->SpawnActor<ACSHurgador>();
+	ACharacter* Character = World->SpawnActor<ACharacter>(FVector(-230.f, 0.f, 96.f), FRotator::ZeroRotator);
+	const auto Add = [Character](auto* Component)
+	{
+		Component->RegisterComponent();
+		return Component;
+	};
+	UVesnaStanceComponent* Stance = Add(NewObject<UVesnaStanceComponent>(Character));
+	UVesnaBurnComponent* Burner = Add(NewObject<UVesnaBurnComponent>(Character));
+	Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	Burner->Press();
+	TestTrue(TEXT("Con el Hurgador al acecho no hace nada"), !Burner->IsBusy() && !Stance->IsLocked() && Burner->HasBundle());
+
+	// Herido: se ha librado a golpes y se ha escondido
+	FHurgadorMind Mind;
+	for (float Time = 0.f; Time < 12.f; Time += Step)
+	{
+		Mind.Tick(Step, true, FVector(180.f, 0.f, 0.f));
+		if (Mind.HasStruck())
+		{
+			Mind.Seize();
+			break;
+		}
+	}
+	Mind.Hit(FHurgadorMind::HitsToRelease);
+	for (float Time = 0.f; Time < FHurgadorMind::ReleaseTime + FHurgadorMind::RetreatTime + 0.2f; Time += Step)
+	{
+		Mind.Tick(Step, true, FVector(180.f, 0.f, 0.f));
+	}
+	TestTrue(TEXT("Tras soltarla a golpes se esconde herido"), Mind.IsWounded());
+	{
+		FHurgadorMind Late = Mind;
+		for (float Time = 0.f; Time < FHurgadorMind::WoundedTime - 0.6f; Time += Step)
+		{
+			Late.Tick(Step, true, FVector(180.f, 0.f, 0.f));
+		}
+		TestTrue(TEXT("A los once segundos sigue herido"), Late.IsWounded());
+		for (float Time = 0.f; Time < 1.f; Time += Step)
+		{
+			Late.Tick(Step, true, FVector(180.f, 0.f, 0.f));
+		}
+		TestFalse(TEXT("Pasados doce vuelve en sí"), Late.IsWounded());
+		FHurgadorMind Kept = Mind;
+		Kept.HoldStill(true);
+		for (float Time = 0.f; Time < 20.f; Time += Step)
+		{
+			Kept.Tick(Step, true, FVector(180.f, 0.f, 0.f));
+		}
+		TestTrue(TEXT("Empezada la quema, no vuelve en sí"), Kept.IsWounded());
+		Kept.Ignite();
+		Kept.HoldStill(false);
+		for (float Time = 0.f; Time < 20.f; Time += Step)
+		{
+			Kept.Tick(Step, true, FVector(180.f, 0.f, 0.f));
+		}
+		TestEqual(TEXT("Con el fuego dentro no vuelve a asomar: muere"), Kept.GetState(), EHurgadorState::Burnt);
+	}
+
+	// El sitio: a un costado o por detrás, a su distancia del borde y mirando a la boca
+	{
+		const float Around = HurgadorShape::Outside(FVector2D(HurgadorShape::Around(PI, VesnaBurn::StandOff)));
+		TestTrue(FString::Printf(TEXT("El contorno apartado queda a su distancia (%.1f cm)"), Around), FMath::IsNearlyEqual(Around, VesnaBurn::StandOff, 1.f));
+		TestTrue(TEXT("El centro de la boca cae dentro"), HurgadorShape::Outside(FVector2D::ZeroVector) < -30.f);
+	}
 
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);

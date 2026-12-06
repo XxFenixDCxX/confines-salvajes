@@ -44,6 +44,15 @@ namespace
 		return Out;
 	}
 
+	FHurgadorPose Mix(const FHurgadorPose& A, const FHurgadorPose& B, float T)
+	{
+		FHurgadorPose Out;
+		Out.Arm[0] = Mix(A.Arm[0], B.Arm[0], T);
+		Out.Arm[1] = Mix(A.Arm[1], B.Arm[1], T);
+		Out.Head = Mix(A.Head, B.Head, T);
+		return Out;
+	}
+
 	/** Medio asomado: las manos en alto sobre la boca y el morro hacia el cielo */
 	FHurgadorPose UpPose()
 	{
@@ -81,6 +90,36 @@ FVector HurgadorShape::Teardrop(float T, float Scale)
 	const float X = FMath::Cos(T) * HurgadorShape::Length * 0.5f;
 	const float Y = -FMath::Sin(T) * FMath::Sin(T * 0.5f) * (HurgadorShape::Width * 0.5f) / 0.7698f;
 	return FVector(X * Scale, Y * Scale, 0.f);
+}
+
+FVector2D HurgadorShape::Around(float T, float Beyond)
+{
+	const FVector2D Tangent(Teardrop(T + 0.01f) - Teardrop(T - 0.01f));
+	const FVector2D At(Teardrop(T));
+	// En la punta no hay tangente: sale hacia delante
+	FVector2D Normal = FMath::IsNearlyZero(FMath::Fmod(T, 2.f * PI), 0.001f) ? FVector2D(1.f, 0.f) : FVector2D(Tangent.Y, -Tangent.X).GetSafeNormal();
+	if (FVector2D::DotProduct(Normal, At) < 0.f)
+	{
+		Normal = -Normal;
+	}
+	return At + Normal * Beyond;
+}
+
+float HurgadorShape::Outside(const FVector2D& Point)
+{
+	constexpr int32 Count = 96;
+	float Closest = TNumericLimits<float>::Max();
+	bool bInside = false;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const FVector2D From(Teardrop(2.f * PI * Index / Count)), To(Teardrop(2.f * PI * ((Index + 1) % Count) / Count));
+		Closest = FMath::Min(Closest, static_cast<float>(FVector2D::Distance(Point, FMath::ClosestPointOnSegment2D(Point, From, To))));
+		if ((From.Y > Point.Y) != (To.Y > Point.Y) && Point.X < From.X + (To.X - From.X) * (Point.Y - From.Y) / (To.Y - From.Y))
+		{
+			bInside = !bInside;
+		}
+	}
+	return bInside ? -Closest : Closest;
 }
 
 void FHurgadorArm::Solve(FVector& Elbow, FVector& Reached) const
@@ -483,6 +522,113 @@ void FHurgadorMind::BeginStrike(const FVector& Target)
 	SetState(EHurgadorState::Winding);
 }
 
+FHurgadorPose FHurgadorMind::ThrashPose(float Elapsed, float Amp)
+{
+	const FHurgadorPose Above = UpPose();
+	FHurgadorPose Out = Above;
+	const float Beat = Elapsed * 9.f;
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		const float Side = Index ? 1.f : -1.f;
+		const float Phase = Index * 2.7f;
+		FHurgadorArm& Arm = Out.Arm[Index];
+		// Se sacuden hacia los surcos (+X), lejos de quien esté a los lados
+		const FVector Flail(50.f + 55.f * FMath::Sin(Beat + Phase), Side * (68.f + 40.f * FMath::Cos(Beat * 0.8f + Phase)), 88.f + 48.f * FMath::Sin(Beat * 1.3f + Phase + 1.f));
+		Arm.Wrist = FMath::Lerp(Above.Arm[Index].Wrist, Flail, Amp);
+		const FVector Aim = FVector(0.65f + 0.35f * FMath::Sin(Beat + Phase), Side * 0.5f * FMath::Cos(Beat * 0.8f + Phase), 0.7f).GetSafeNormal();
+		Arm.Aim = Direction(Above.Arm[Index].Aim, Aim, Amp);
+		const FVector Z = FVector::UpVector;
+		Arm.Up = Direction(Above.Arm[Index].Up, (Z - Aim * FVector::DotProduct(Z, Aim)).GetSafeNormal(), Amp);
+		Arm.Pole = Direction(Above.Arm[Index].Pole, FVector(-1.f, 0.3f * Side, 0.2f), Amp);
+	}
+	FHurgadorHead& Head = Out.Head;
+	const FVector At(18.f + 28.f * FMath::Sin(Beat * 0.9f), 38.f * FMath::Sin(Beat * 0.7f + 1.f), 78.f + 18.f * FMath::Cos(Beat * 1.1f));
+	Head.At = FMath::Lerp(Above.Head.At, At, Amp);
+	const FVector Look = FVector(0.55f + 0.3f * FMath::Sin(Beat * 0.9f), 0.6f * FMath::Sin(Beat * 0.7f + 1.f), 0.8f).GetSafeNormal();
+	Head.Look = Direction(Above.Head.Look, Look, Amp);
+	const FVector Rear = FVector(-0.6f, 0.f, 0.8f);
+	Head.Up = Direction(Above.Head.Up, (Rear - Look * FVector::DotProduct(Rear, Look)).GetSafeNormal(), Amp);
+	Head.Gape = FMath::Lerp(Above.Head.Gape, 40.f + 10.f * FMath::Sin(Beat * 2.f), Amp);
+	return Out;
+}
+
+FHurgadorPose FHurgadorMind::DeadPose()
+{
+	FHurgadorPose Out;
+	// Los brazos tendidos sobre la tierra, uno más allá que el otro
+	Out.Arm[0] = Placed(0, FSpot{ -8.f, 26.f });
+	Out.Arm[1] = Placed(1, FSpot{ 12.f, -6.f });
+	// Con los codos caídos hacia fuera, no en alto
+	Out.Arm[0].Pole = FVector(-0.2f, -1.f, 0.15f).GetSafeNormal();
+	Out.Arm[1].Pole = FVector(-0.2f, 1.f, 0.15f).GetSafeNormal();
+	// La cabeza cae hacia los surcos, por encima del aro, con la boca abierta
+	Out.Head.Root = FVector(-45.f, 0.f, -62.f);
+	Out.Head.Bend = FVector(40.f, 0.f, 46.f);
+	Out.Head.At = FVector(104.f, 6.f, 20.f);
+	Out.Head.Look = FVector(0.97f, 0.06f, -0.22f).GetSafeNormal();
+	Out.Head.Up = FVector::UpVector;
+	Out.Head.Gape = 32.f;
+	return Out;
+}
+
+FHurgadorPose FHurgadorMind::BurnPose(float Elapsed) const
+{
+	const FHurgadorPose Below = HiddenPose();
+	// Callado mientras el fuego prende; después sale de golpe
+	const float Out = (Elapsed - BurnSilence) / (BurnBurst - BurnSilence);
+	const float Amp = Elapsed < BurnThrash ? Ease((Elapsed - BurnSilence) / 0.6f) : 1.f - Ease((Elapsed - BurnThrash) / (BurnCollapse - BurnThrash));
+	const FHurgadorPose Thrash = ThrashPose(Elapsed, Amp);
+	FHurgadorPose Shown = Out <= 0.f ? Below : Through(Below, UpPose(), Thrash, Out);
+	if (Elapsed > BurnThrash)
+	{
+		Shown = Mix(Thrash, DeadPose(), Ease((Elapsed - BurnThrash) / (BurnCollapse - BurnThrash)));
+	}
+	// Antes de salir se estremece por dentro
+	if (Elapsed < BurnSilence)
+	{
+		Shown.Head.At += FVector(0.f, 0.6f * FMath::Sin(Elapsed * 60.f), 0.f) * Ease(Elapsed);
+	}
+	return Shown;
+}
+
+float FHurgadorMind::GetFire() const
+{
+	if (State == EHurgadorState::Burning)
+	{
+		return Ease((Time - BurnSilence) / (BurnBurst - BurnSilence)) * (1.f - Ease((Time - BurnThrash) / (BurnOut - BurnThrash)));
+	}
+	return 0.f;
+}
+
+float FHurgadorMind::GetInnerGlow() const
+{
+	if (State == EHurgadorState::Burning)
+	{
+		return Time < BurnBurst ? FMath::Lerp(0.f, 0.65f, Ease(Time / BurnSilence)) + 0.35f * Ease((Time - BurnSilence) / (BurnBurst - BurnSilence))
+			: 1.f - Ease((Time - BurnThrash) / (BurnOut - BurnThrash));
+	}
+	return 0.f;
+}
+
+float FHurgadorMind::GetSmoke() const
+{
+	if (State == EHurgadorState::Burning)
+	{
+		return Time < BurnSilence ? 0.45f * Ease(Time / BurnSilence) : FMath::Lerp(0.45f, 1.f, Ease((Time - BurnSilence) / 0.8f))
+			* (1.f - 0.75f * Ease((Time - BurnThrash) / (BurnOut - BurnThrash)));
+	}
+	return State == EHurgadorState::Burnt ? 0.25f : 0.f;
+}
+
+float FHurgadorMind::GetChar() const
+{
+	if (State == EHurgadorState::Burning)
+	{
+		return Ease((Time - BurnSilence) / (BurnCollapse - BurnSilence));
+	}
+	return State == EHurgadorState::Burnt ? 1.f : 0.f;
+}
+
 void FHurgadorMind::Tick(float DeltaSeconds, bool bSensed, const FVector& Target)
 {
 	Time += DeltaSeconds;
@@ -490,8 +636,8 @@ void FHurgadorMind::Tick(float DeltaSeconds, bool bSensed, const FVector& Target
 	bSwallowed = false;
 	bTugged = false;
 	Flinch = FMath::Max(Flinch - DeltaSeconds * 3.f, 0.f);
-	DeafFor = FMath::Max(DeafFor - DeltaSeconds, 0.f);
-	bSensed &= DeafFor <= 0.f;
+	DeafFor = FMath::Max(DeafFor - (bHeld ? 0.f : DeltaSeconds), 0.f);
+	bSensed &= DeafFor <= 0.f && !bAlight;
 	Lost = bSensed ? 0.f : Lost + DeltaSeconds;
 	const float Wanted = bSensed
 		? FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(Target.Y, Target.X)), -MaxYaw, MaxYaw) : Yaw;
@@ -501,7 +647,11 @@ void FHurgadorMind::Tick(float DeltaSeconds, bool bSensed, const FVector& Target
 	case EHurgadorState::Hidden:
 		Shake = 0.f;
 		Pose = HiddenPose();
-		if (bSensed)
+		if (bAlight)
+		{
+			SetState(EHurgadorState::Burning);
+		}
+		else if (bSensed)
 		{
 			SetState(EHurgadorState::Tremor);
 		}
@@ -634,6 +784,7 @@ void FHurgadorMind::Tick(float DeltaSeconds, bool bSensed, const FVector& Target
 			bSwallowed = true;
 			Pose = HiddenPose();
 			DeafFor = DeafTime;
+			bWounded = false;
 			SetState(EHurgadorState::Hidden);
 		}
 		break;
@@ -655,7 +806,9 @@ void FHurgadorMind::Tick(float DeltaSeconds, bool bSensed, const FVector& Target
 		if (Time >= ReleaseTime)
 		{
 			LeftFrom = Pose;
-			DeafFor = DeafTime;
+			// Los doce segundos cuentan desde que está escondido
+			DeafFor = WoundedTime + RetreatTime;
+			bWounded = true;
 			SetState(EHurgadorState::Retreating);
 		}
 		break;
@@ -680,5 +833,24 @@ void FHurgadorMind::Tick(float DeltaSeconds, bool bSensed, const FVector& Target
 		}
 		break;
 	}
+
+	case EHurgadorState::Burning:
+		Pose = BurnPose(Time);
+		// Antes de reventar solo se oye un hervor; al salir la tierra se sacude entera
+		Shake = Time < BurnSilence ? 0.25f * Ease(Time / BurnSilence)
+			: Time < BurnThrash ? FMath::Lerp(0.5f, 1.f, Ease((Time - BurnSilence) / (BurnBurst - BurnSilence))) * (0.85f + 0.15f * FMath::Sin(Time * 21.f))
+			: 1.f - Ease((Time - BurnThrash) / (BurnCollapse - BurnThrash));
+		if (Time >= BurnCollapse)
+		{
+			Shake = 0.f;
+			Pose = DeadPose();
+			SetState(EHurgadorState::Burnt);
+		}
+		break;
+
+	case EHurgadorState::Burnt:
+		Shake = 0.f;
+		Pose = DeadPose();
+		break;
 	}
 }

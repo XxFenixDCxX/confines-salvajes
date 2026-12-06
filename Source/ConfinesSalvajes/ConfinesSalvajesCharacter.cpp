@@ -15,6 +15,7 @@
 #include "Combat/CSHealthBarComponent.h"
 #include "Combat/CSHealthComponent.h"
 #include "Vesna/VesnaBootComponent.h"
+#include "Vesna/VesnaBurnComponent.h"
 #include "Vesna/VesnaClimbComponent.h"
 #include "Vesna/VesnaFallComponent.h"
 #include "Vesna/VesnaStanceComponent.h"
@@ -62,6 +63,7 @@ AConfinesSalvajesCharacter::AConfinesSalvajesCharacter()
 	FallComponent = CreateDefaultSubobject<UVesnaFallComponent>(TEXT("FallComponent"));
 	DragComponent = CreateDefaultSubobject<UVesnaDragComponent>(TEXT("DragComponent"));
 	BootComponent = CreateDefaultSubobject<UVesnaBootComponent>(TEXT("BootComponent"));
+	BurnComponent = CreateDefaultSubobject<UVesnaBurnComponent>(TEXT("BurnComponent"));
 	HealthBarComponent = CreateDefaultSubobject<UCSHealthBarComponent>(TEXT("HealthBarComponent"));
 
 	// Note: The skeletal mesh and anim blueprint references on the Mesh component (inherited from Character) 

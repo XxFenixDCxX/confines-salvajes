@@ -6,6 +6,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Combat/CSNoise.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
@@ -464,6 +466,142 @@ bool FHurgadorDragTest::RunTest(const FString& Parameters)
 			Worst.Report(*this, Case, 32.f);
 		}
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHurgadorSolidTest, "ConfinesSalvajes.Hurgador.Solido",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FHurgadorSolidTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	ACSHurgador* Hurgador = World->SpawnActor<ACSHurgador>();
+
+	// La boca no se pisa ni se salta, entre por donde entre
+	const FCollisionShape Body = FCollisionShape::MakeCapsule(42.f, 96.f);
+	for (int32 Degrees = 0; Degrees < 360; Degrees += 15)
+	{
+		for (const float Height : { 96.f, 250.f })
+		{
+			const FVector From = FRotator(0.f, Degrees, 0.f).Vector() * 400.f + FVector(0.f, 0.f, Height);
+			FHitResult Hit;
+			const bool bStopped = World->SweepSingleByChannel(Hit, From, FVector(0.f, 0.f, Height), FQuat::Identity, ECC_Pawn, Body);
+			TestTrue(FString::Printf(TEXT("Cerrada a %d grados y %.0f cm de alto"), Degrees, Height),
+				bStopped && !ACSHurgador::IsOverMouth(*World, Hit.Location));
+		}
+	}
+	FHitResult Hit;
+	TestFalse(TEXT("Las armas pasan por encima de la boca"),
+		World->LineTraceSingleByChannel(Hit, FVector(-300.f, 0.f, 60.f), FVector(300.f, 0.f, 60.f), ECC_Visibility));
+	TestTrue(TEXT("El centro es boca"), ACSHurgador::IsOverMouth(*World, FVector::ZeroVector));
+	TestFalse(TEXT("A dos metros ya no"), ACSHurgador::IsOverMouth(*World, FVector(0.f, 200.f, 0.f)));
+
+	// Asomado, las armas chocan con él y a quien pilla dentro lo aparta
+	ACharacter* Bystander = World->SpawnActor<ACharacter>(FVector(600.f, 0.f, 96.f), FRotator::ZeroRotator);
+	const auto Down = [World](const FVector& At)
+	{
+		FHitResult Found;
+		return World->LineTraceSingleByChannel(Found, At + FVector(0.f, 0.f, 60.f), At - FVector(0.f, 0.f, 20.f), ECC_Visibility,
+			FCollisionQueryParams::DefaultQueryParam) && Cast<ACSHurgador>(Found.GetActor());
+	};
+	UCSNoiseSubsystem::Make(Bystander, FVector(200.f, 0.f, 0.f), 900.f);
+	for (float Time = 0.f; Time < 4.f; Time += 1.f / 30.f)
+	{
+		Hurgador->Tick(1.f / 30.f);
+	}
+	TestTrue(TEXT("Asoma"), Hurgador->GetMind().GetState() == EHurgadorState::Probing);
+	FVector Elbow, Wrist;
+	Hurgador->GetMind().GetPose().Arm[0].Solve(Elbow, Wrist);
+	const FVector Middle = FMath::Lerp(Elbow, Wrist, 0.6f);
+	Bystander->SetActorLocation(FVector(0.f, 0.f, 2000.f));
+	FHitResult Struck;
+	TestTrue(TEXT("Un arma choca con el antebrazo"), World->LineTraceSingleByChannel(Struck,
+		Middle + FVector(0.f, 0.f, 40.f), Middle - FVector(0.f, 0.f, 40.f), ECC_Visibility) && Struck.GetActor() == Hurgador);
+	const FVector Inside(Middle.X, Middle.Y - 20.f, 96.f);
+	Bystander->SetActorLocation(Inside);
+	for (int32 Frame = 0; Frame < 30; ++Frame)
+	{
+		Hurgador->Tick(1.f / 30.f);
+	}
+	Hurgador->GetMind().GetPose().Arm[0].Solve(Elbow, Wrist);
+	const float Gap = FMath::PointDistToSegment(FVector(Bystander->GetActorLocation().X, Bystander->GetActorLocation().Y, Wrist.Z), Wrist, Elbow);
+	TestTrue(FString::Printf(TEXT("A quien pilla dentro lo aparta (%.0f cm)"), Gap), Gap > 40.f);
+	TestFalse(TEXT("...sin meterlo en la boca"), ACSHurgador::IsOverMouth(*World, Bystander->GetActorLocation()));
+
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FHurgadorBurnTest, "ConfinesSalvajes.Hurgador.Quemado",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FHurgadorBurnTest::RunTest(const FString& Parameters)
+{
+	constexpr float Step = 1.f / 60.f;
+	FHurgadorMind Mind;
+	Mind.Tick(Step, false, FVector::ZeroVector);
+	TestTrue(TEXT("Escondido, sin fuego"), Mind.GetState() == EHurgadorState::Hidden && !Mind.IsDead() && Mind.GetFire() == 0.f);
+
+	Mind.Ignite();
+	FHurgadorPose Last = Mind.GetPose();
+	float Peak = 0.f, Jump = 0.f, Highest = 0.f, ShakeMax = 0.f;
+	float SilenceFire = 0.f;
+	for (float Time = 0.f; Time < 9.f; Time += Step)
+	{
+		// Aunque lo noten, no vuelve en sí
+		Mind.Tick(Step, true, FVector(200.f, 0.f, 0.f));
+		const FHurgadorPose& Pose = Mind.GetPose();
+		Peak = FMath::Max(Peak, Mind.GetFire());
+		ShakeMax = FMath::Max(ShakeMax, Mind.GetShake());
+		if (Time < FHurgadorMind::BurnSilence - 0.1f)
+		{
+			SilenceFire = FMath::Max(SilenceFire, Mind.GetFire());
+		}
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			FVector Elbow, Wrist;
+			Pose.Arm[Index].Solve(Elbow, Wrist);
+			Jump = FMath::Max(Jump, FVector::Dist(Pose.Arm[Index].Wrist, Last.Arm[Index].Wrist));
+			Highest = FMath::Max(Highest, Wrist.Z);
+		}
+		Jump = FMath::Max(Jump, FVector::Dist(Pose.Head.At, Last.Head.At));
+		TestTrue(TEXT("La postura es finita"), !Pose.Head.At.ContainsNaN() && !Pose.Arm[0].Wrist.ContainsNaN() && !Pose.Arm[1].Wrist.ContainsNaN());
+		Last = Pose;
+	}
+	TestTrue(TEXT("Termina muerto"), Mind.IsDead() && Mind.GetState() == EHurgadorState::Burnt);
+	TestTrue(FString::Printf(TEXT("Sin saltos en la postura (%.1f cm por fotograma)"), Jump), Jump < 14.f);
+	TestTrue(FString::Printf(TEXT("Arde entero (%.2f)"), Peak), Peak > 0.95f);
+	TestTrue(TEXT("Calla antes de reventar: sin llamas fuera"), SilenceFire == 0.f);
+	TestTrue(FString::Printf(TEXT("La tierra se sacude fuerte (%.2f)"), ShakeMax), ShakeMax > 0.9f);
+	TestTrue(FString::Printf(TEXT("Revienta por arriba (%.0f cm)"), Highest), Highest > 60.f);
+	TestTrue(TEXT("Fuego apagado al final"), Mind.GetFire() == 0.f && Mind.GetInnerGlow() == 0.f);
+	TestTrue(TEXT("Queda humo fino y todo chamuscado"), Mind.GetSmoke() > 0.1f && Mind.GetSmoke() < 0.4f && Mind.GetChar() == 1.f);
+	TestTrue(TEXT("Sin sacudidas al final"), Mind.GetShake() == 0.f);
+
+	// Caído: las manos sobre la tierra y la cabeza sobre el aro, hacia los surcos
+	const FHurgadorPose& Dead = Mind.GetPose();
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		TArray<TPair<FVector, float>> Points;
+		Dead.Arm[Index].HandPoints(Points);
+		float Lowest = BIG_NUMBER;
+		for (const TPair<FVector, float>& Point : Points)
+		{
+			Lowest = FMath::Min(Lowest, Point.Key.Z - Point.Value);
+		}
+		TestTrue(FString::Printf(TEXT("La mano %d descansa en el suelo (%.1f)"), Index, Lowest), Lowest > -1.f && Lowest < 2.f);
+	}
+	TestTrue(FString::Printf(TEXT("La cabeza cae hacia los surcos (%.0f)"), Dead.Head.At.X), Dead.Head.At.X > 60.f && Dead.Head.At.Z < 40.f && Dead.Head.At.Z > 5.f);
+
+	// Aunque pase el tiempo y haya ruido, no vuelve
+	for (int32 Frame = 0; Frame < 600; ++Frame)
+	{
+		Mind.Tick(Step, true, FVector(150.f, 10.f, 0.f));
+	}
+	TestTrue(TEXT("No vuelve a asomar"), Mind.IsDead());
 	return true;
 }
 

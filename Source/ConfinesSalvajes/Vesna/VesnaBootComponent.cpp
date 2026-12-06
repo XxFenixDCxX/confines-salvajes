@@ -16,6 +16,58 @@
 #include "Vesna/VesnaDragComponent.h"
 #include "Vesna/VesnaFallComponent.h"
 #include "Vesna/VesnaStanceComponent.h"
+#include "Engine/GameViewportClient.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SCompoundWidget.h"
+#include "Widgets/Text/STextBlock.h"
+
+namespace
+{
+	/** El aviso de abajo en el centro: la tecla en un recuadro y lo que hace */
+	class SBootPrompt : public SCompoundWidget
+	{
+	public:
+
+		SLATE_BEGIN_ARGS(SBootPrompt) {}
+		SLATE_END_ARGS()
+
+		void Construct(const FArguments&, const UVesnaBootComponent* InOwner)
+		{
+			Owner = InOwner;
+			SetVisibility(TAttribute<EVisibility>::CreateLambda([this]()
+			{
+				return Owner.IsValid() && Owner->IsPromptShown() ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+			}));
+			const FSlateBrush* White = FCoreStyle::Get().GetBrush("WhiteBrush");
+			ChildSlot.HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0.f, 0.f, 0.f, 120.f)
+			[
+				SNew(SBorder).BorderImage(White).BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.55f)).Padding(FMargin(14.f, 8.f))
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(SBorder).BorderImage(White).BorderBackgroundColor(FLinearColor(0.85f, 0.7f, 0.5f, 1.f)).Padding(FMargin(11.f, 3.f))
+						[
+							SNew(STextBlock).Text(FText::FromString(TEXT("B"))).ColorAndOpacity(FLinearColor(0.12f, 0.06f, 0.03f))
+								.Font(FCoreStyle::GetDefaultFontStyle("Bold", 20))
+						]
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(14.f, 0.f, 0.f, 0.f)
+					[
+						SNew(STextBlock).Text(FText::FromString(TEXT("Ponerte la bota"))).ColorAndOpacity(FLinearColor(0.95f, 0.9f, 0.8f))
+							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 18))
+					]
+				]
+			];
+		}
+
+	private:
+
+		TWeakObjectPtr<const UVesnaBootComponent> Owner;
+	};
+}
 
 UVesnaBootComponent::UVesnaBootComponent()
 {
@@ -36,6 +88,17 @@ void UVesnaBootComponent::BeginPlay()
 		// Cargada de antemano: que no aparezca sin material al sacarla
 		Stance->LooseBootMesh.LoadSynchronous();
 	}
+	MakeLooseBoot();
+}
+
+void UVesnaBootComponent::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (PromptWidget && GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(PromptWidget.ToSharedRef());
+	}
+	PromptWidget.Reset();
+	Super::EndPlay(Reason);
 }
 
 float UVesnaBootComponent::GetPoseTime() const
@@ -67,7 +130,8 @@ bool UVesnaBootComponent::HasRoom(const FVector& Feet, float Yaw) const
 	// Detrás se sienta y apoya la mano; a la izquierda queda la bota y a la derecha la muleta
 	for (const FVector& To : { -Ahead * 100.f - Right * 25.f, -Ahead * 100.f + Right * 25.f, -Right * 60.f, Right * 60.f, Ahead * 75.f })
 	{
-		if (GetWorld()->LineTraceTestByChannel(From, From + To, ECC_Visibility, Params))
+		if (GetWorld()->LineTraceTestByChannel(From, From + To, ECC_Visibility, Params)
+			|| ACSHurgador::IsOverMouth(*GetWorld(), From + To))
 		{
 			return false;
 		}
@@ -152,6 +216,29 @@ void UVesnaBootComponent::Begin()
 	Time = 0.f;
 }
 
+void UVesnaBootComponent::MakeLooseBoot()
+{
+	ACharacter* Character = Cast<ACharacter>(GetOwner());
+	const UVesnaStanceComponent* Stance = Character ? Character->FindComponentByClass<UVesnaStanceComponent>() : nullptr;
+	UStaticMesh* Mesh = Stance ? Stance->LooseBootMesh.LoadSynchronous() : nullptr;
+	if (LooseBoot || !Mesh)
+	{
+		return;
+	}
+	LooseBoot = NewObject<UStaticMeshComponent>(Character);
+	LooseBoot->SetStaticMesh(Mesh);
+	LooseBoot->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LooseBoot->SetupAttachment(Character->GetRootComponent());
+	// Se queda donde la deja, ande ella lo que ande
+	LooseBoot->SetUsingAbsoluteLocation(true);
+	LooseBoot->SetUsingAbsoluteRotation(true);
+	LooseBoot->SetUsingAbsoluteScale(true);
+	// Escondida pero con las texturas cargadas: al sacarla no pasa por el gris de sin cargar
+	LooseBoot->bForceMipStreaming = true;
+	LooseBoot->SetVisibility(true);
+	LooseBoot->RegisterComponent();
+}
+
 void UVesnaBootComponent::Show(bool bNewLoose)
 {
 	ACharacter* Character = Cast<ACharacter>(GetOwner());
@@ -163,18 +250,7 @@ void UVesnaBootComponent::Show(bool bNewLoose)
 	bLoose = bNewLoose;
 	if (!LooseBoot && bLoose)
 	{
-		if (UStaticMesh* Mesh = Stance->LooseBootMesh.LoadSynchronous())
-		{
-			LooseBoot = NewObject<UStaticMeshComponent>(Character);
-			LooseBoot->SetStaticMesh(Mesh);
-			LooseBoot->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			LooseBoot->SetupAttachment(Character->GetRootComponent());
-			// Se queda donde la deja, ande ella lo que ande
-			LooseBoot->SetUsingAbsoluteLocation(true);
-			LooseBoot->SetUsingAbsoluteRotation(true);
-			LooseBoot->SetUsingAbsoluteScale(true);
-			LooseBoot->RegisterComponent();
-		}
+		MakeLooseBoot();
 	}
 	if (LooseBoot)
 	{
@@ -239,6 +315,28 @@ void UVesnaBootComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	ACharacter* Character = Cast<ACharacter>(GetOwner());
 	UVesnaStanceComponent* Stance = Character ? Character->FindComponentByClass<UVesnaStanceComponent>() : nullptr;
+	// El aviso solo sale si pulsar ahora le pondría la bota: descalza y a su alcance
+	bPrompt = false;
+	if (Character && bBare && Phase == EPhase::None && CanStart())
+	{
+		const FVector Feet = Character->GetActorLocation() - FVector(0.f, 0.f, Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		bPrompt = FVector::Dist2D(Feet, Spot) <= PickupRange && FMath::Abs(Feet.Z - Spot.Z) <= 30.f;
+	}
+	if (!PromptWidget && Character && Character->IsLocallyControlled() && GetWorld()->IsGameWorld() && GEngine && GEngine->GameViewport)
+	{
+		PromptWidget = SNew(SBootPrompt, this);
+		GEngine->GameViewport->AddViewportWidgetContent(PromptWidget.ToSharedRef(), 6);
+	}
+	if (WarmUp > 0.f && LooseBoot && Character)
+	{
+		// Dibujada una vez delante de la cámara, tan pequeña que no se ve: así no sale gris al sacarla
+		WarmUp -= DeltaTime;
+		if (!bLoose)
+		{
+			LooseBoot->SetWorldTransform(FTransform(FRotator::ZeroRotator, Character->GetActorLocation(), FVector(0.01f)));
+			LooseBoot->SetVisibility(WarmUp > 0.f);
+		}
+	}
 	if (Phase == EPhase::None || !Stance)
 	{
 		return;

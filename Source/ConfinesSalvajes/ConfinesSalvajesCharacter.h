@@ -12,6 +12,7 @@ class UCameraComponent;
 class UInputAction;
 class UVesnaStanceComponent;
 class UVesnaBootComponent;
+class UVesnaBurnComponent;
 class UVesnaClimbComponent;
 class UCSHealthComponent;
 class UCSHealthBarComponent;
@@ -64,6 +65,9 @@ class AConfinesSalvajesCharacter : public ACharacter
 	/** La bota: quitársela y ponérsela */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
 	UVesnaBootComponent* BootComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	UVesnaBurnComponent* BurnComponent;
 	
 protected:
 

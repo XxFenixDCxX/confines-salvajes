@@ -11,6 +11,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Vesna/VesnaBoot.h"
 #include "Vesna/VesnaBootComponent.h"
+#include "Vesna/VesnaBurn.h"
+#include "Vesna/VesnaBurnComponent.h"
 #include "Vesna/VesnaClimbComponent.h"
 #include "Vesna/VesnaDragComponent.h"
 #include "Vesna/VesnaFall.h"
@@ -760,6 +762,20 @@ void UVesnaAnimInstance::UpdateTargets(float DeltaSeconds)
 		State.Time += DeltaSeconds;
 		FootGround = CrutchGround = 0.f;
 		Targets = VesnaBoot::Pose(VesnaGait::Evaluate(State), Boot->GetPoseTime());
+		return;
+	}
+
+	const UVesnaBurnComponent* Burn = Character->FindComponentByClass<UVesnaBurnComponent>();
+	if (Burn && Burn->IsBurning())
+	{
+		// Parte de estar parada con la muleta y a eso vuelve
+		State.Move = State.Run = State.Air = State.Crouch = State.Kneel = State.Phase = State.Draw = 0.f;
+		State.Hurt.Time = -1.f;
+		State.Attack = Stance->GetCombat().GetState();
+		State.Attack.Attack = EVesnaAttack::None;
+		State.Time += DeltaSeconds;
+		FootGround = CrutchGround = 0.f;
+		Targets = VesnaBurn::Pose(State, Burn->GetPoseTime());
 		return;
 	}
 

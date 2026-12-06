@@ -31,6 +31,11 @@ for part in ('Brazo', 'Antebrazo', 'Garfio', 'Pinza', 'Cabeza', 'Mandibula', 'Cu
         if isinstance(asset, unreal.StaticMesh):
             box = asset.get_bounding_box()
             log(part, path, 'min', box.min, 'max', box.max)
+            if part not in ('Madriguera', 'Terron'):
+                # Las armas chocan con la forma exacta de la pieza
+                asset.get_editor_property('body_setup').set_editor_property(
+                    'collision_trace_flag', unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+                library.save_loaded_asset(asset, False)
     library.save_directory(task.destination_path, False, True)
 
 

@@ -30,6 +30,10 @@ namespace HurgadorShape
 
 	/** Punto del contorno de la lágrima (T en radianes; 0 es la punta) */
 	FVector Teardrop(float T, float Scale = 1.f);
+	/** El contorno apartado Beyond cm hacia fuera */
+	FVector2D Around(float T, float Beyond);
+	/** A cuánto queda un punto del contorno; negativo si cae dentro */
+	float Outside(const FVector2D& Point);
 }
 
 struct FHurgadorArm
@@ -88,7 +92,11 @@ enum class EHurgadorState : uint8
 	Dragging,
 	/** A golpes: suelta y encoge el brazo */
 	Releasing,
-	Retreating
+	Retreating,
+	/** Tiene el fuego dentro: calla, revienta fuera ardiendo, se agita y se desploma */
+	Burning,
+	/** Restos chamuscados; no vuelve */
+	Burnt
 };
 
 /** Lo que decide el Hurgador: estados, tiempos y la postura de cada instante */
@@ -126,6 +134,8 @@ struct CONFINESSALVAJES_API FHurgadorMind
 	static constexpr int32 HitsToRelease = 3;
 	/** Escondido tras soltar a golpes, no atiende a nada (s) */
 	static constexpr float DeafTime = 6.f;
+	/** Cuánto tarda en volver en sí cuando ha soltado a golpes: se esconde herido (s) */
+	static constexpr float WoundedTime = 12.f;
 	/** A qué distancia del centro llega a meter el tobillo antes de tragar (cm) */
 	static constexpr float MouthReach = 78.f;
 	/** Tirones con los que la va metiendo */
@@ -133,6 +143,26 @@ struct CONFINESSALVAJES_API FHurgadorMind
 
 	/** El garfio ha llegado justo ahora y había un tobillo dentro: tira de él */
 	void Seize();
+	/** Se ha escondido herido y todavía no atiende a nada: se le puede quemar */
+	bool IsWounded() const { return State == EHurgadorState::Hidden && bWounded && DeafFor > 0.f; }
+	/** Mientras le preparan la quema no vuelve en sí */
+	void HoldStill(bool bHold) { bHeld = bHold; }
+	/** Ya tiene el fuego dentro: no vuelve a atender */
+	void Ignite() { bAlight = true; }
+	bool IsAlight() const { return bAlight; }
+
+	/** La muerte (s): calla, revienta, se agita, se desploma y el fuego se apaga */
+	static constexpr float BurnSilence = 1.f;
+	static constexpr float BurnBurst = 1.9f;
+	static constexpr float BurnThrash = 4.4f;
+	static constexpr float BurnCollapse = 5.8f;
+	static constexpr float BurnOut = 6.4f;
+	bool IsDead() const { return State == EHurgadorState::Burnt; }
+	/** Cuánto arde por fuera, el resplandor en la boca, el humo y lo chamuscado, de 0 a 1 */
+	float GetFire() const;
+	float GetInnerGlow() const;
+	float GetSmoke() const;
+	float GetChar() const;
 	/** Un golpe en el brazo que sujeta */
 	void Hit(int32 Count = 1);
 	int32 GetHits() const { return Hits; }
@@ -194,6 +224,10 @@ private:
 	/** Deja de tantear para lanzar el garfio */
 	void BeginStrike(const FVector& Target);
 	static FHurgadorArm Placed(int32 Index, const FSpot& Spot);
+	/** Las dos posturas de la muerte: agitándose en alto (Amp de 0 a 1) y caído sobre el aro */
+	static FHurgadorPose ThrashPose(float Elapsed, float Amp);
+	static FHurgadorPose DeadPose();
+	FHurgadorPose BurnPose(float Elapsed) const;
 
 	EHurgadorState State = EHurgadorState::Hidden;
 	FHurgadorPose Pose;
@@ -214,6 +248,9 @@ private:
 	bool bTugged = false;
 	float Flinch = 0.f;
 	float DeafFor = 0.f;
+	bool bWounded = false;
+	bool bHeld = false;
+	bool bAlight = false;
 	/** Dónde estaba el garfio al agarrar */
 	FVector SeizedAt = FVector::ZeroVector;
 	FSpot From[2];

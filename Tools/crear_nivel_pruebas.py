@@ -1,4 +1,5 @@
-# Crea (o rehace) /Game/Pruebas/Lvl_Pruebas: suelo, luz, salida, blancos de pruebas, un muro y un poste que golpea.
+# Crea (o rehace) /Game/Pruebas/Lvl_Pruebas: suelo, luz, salida, blancos de pruebas, un muro, un poste que golpea,
+# una madriguera con su Hurgador (la punta hacia la salida) y un punto de control de camino a ella.
 # No toca ningún otro nivel. Uso:
 #   UnrealEditor-Cmd <ruta>/ConfinesSalvajes.uproject -run=pythonscript
 #     -script=<ruta>/Tools/crear_nivel_pruebas.py -unattended -nullrhi
@@ -50,6 +51,11 @@ spawn(dummy, (700, -250, 0), label='BlancoLejos')
 # de cara a la salida; avisa y barre a quien se ponga delante
 post = unreal.load_class(None, '/Script/ConfinesSalvajes.CSStrikingPost')
 spawn(post, (150, -650, 0), yaw=90.0, label='PosteQueGolpea')
+# el Hurgador, con los surcos hacia la salida; el punto de control mira hacia él
+hurgador = unreal.load_class(None, '/Script/ConfinesSalvajes.CSHurgador')
+spawn(hurgador, (-700, 200, 0), label='Hurgador')
+checkpoint = unreal.load_class(None, '/Script/ConfinesSalvajes.CSCheckpoint')
+spawn(checkpoint, (-420, 80, 90), yaw=165.0, label='PuntoDeControl')
 spawn(unreal.PlayerStart, (0, 0, 100), label='Salida')
 sun = spawn(unreal.DirectionalLight, (0, 0, 800), yaw=35.0, pitch=-48.0, label='Sol')
 sun.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)

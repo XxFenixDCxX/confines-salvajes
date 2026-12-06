@@ -20,6 +20,9 @@ else:
 #include "Vesna/VesnaBolt.h"
 #include "Vesna/VesnaClimbComponent.h"
 #include "Vesna/VesnaBootComponent.h"
+#include "Vesna/VesnaBurn.h"
+#include "Vesna/VesnaBurnComponent.h"
+#include "Hurgador/HurgadorPose.h"
 #include "Vesna/VesnaSword.h"
 #include "Combat/CSHealthComponent.h"
 #include "Combat/CSTrainingDummy.h"
@@ -55,6 +58,14 @@ static void VesnaInside(AActor* Owner, UVesnaStanceComponent* Stance)
 }
 static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaJugar")))
+	{
+		// Para probar a mano: pone un Hurgador en el sitio de las capturas, sin tocar el nivel ni la camara
+		static int32 J = 0; static ACSHurgador* Den = nullptr; ++J;
+		if (J == 60 && Owner && Owner->GetWorld()) Den = Owner->GetWorld()->SpawnActor<ACSHurgador>(FVector(-700.f, 200.f, 0.f), FRotator::ZeroRotator);
+		if (Den && J % 120 == 0 && GEngine) GEngine->AddOnScreenDebugMessage(77, 2.f, FColor::Orange, FString::Printf(TEXT("Hurgador %d  herido %d"), int32(Den->GetMind().GetState()), Den->IsWounded()));
+		return;
+	}
 	if (!FParse::Param(FCommandLine::Get(), TEXT("VesnaShots"))) return;
 	static int32 F = 0; static ACameraActor* Cam = nullptr; static FVector Start; static FRotator Face; ++F;
 	ACharacter* C = Cast<ACharacter>(Owner); APlayerController* PC = C ? Cast<APlayerController>(C->GetController()) : nullptr;
@@ -112,6 +123,193 @@ static void VesnaCapture(AActor* Owner, UVesnaStanceComponent* Stance)
 		if (F % 30 == 0) UE_LOG(LogTemp, Warning, TEXT("BOTA %d descalza %d ocupada %d en %s"), F, Boot->IsBare(), Boot->IsBusy(), *(C->GetActorLocation() - Start).ToCompactString());
 		if (F >= 70) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
 		if (F > 910) FPlatformMisc::RequestExit(false);
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaQuema")))
+	{
+		// El Hurgador ya herido y escondido; Vesna esta a un costado, pulsa y quema el hato. -VesnaVista=N elige la camara
+		static ACSHurgador* H = nullptr;
+		const FVector Den(-700.f, 200.f, 0.f);
+		UVesnaBurnComponent* Burn = C->FindComponentByClass<UVesnaBurnComponent>();
+		if (F == 55)
+		{
+			H = C->GetWorld()->SpawnActor<ACSHurgador>(Den, FRotator::ZeroRotator);
+			C->SetActorLocationAndRotation(Den + FVector(-45.f, -215.f, Start.Z), FRotator(0.f, 90.f, 0.f));
+			PC->SetControlRotation(FRotator(0.f, 90.f, 0.f));
+			// -VesnaRodeo: empieza delante, entre los surcos, y tiene que rodear hasta un costado
+			if (FParse::Param(FCommandLine::Get(), TEXT("VesnaRodeo"))) C->SetActorLocationAndRotation(Den + FVector(205.f, -15.f, Start.Z), FRotator(0.f, 180.f, 0.f));
+			FHurgadorMind& Mind = const_cast<FHurgadorMind&>(H->GetMind());
+			for (int32 I = 0; I < 900 && !Mind.HasStruck(); ++I) Mind.Tick(1.f / 60.f, true, FVector(180.f, 0.f, 0.f));
+			Mind.Seize(); Mind.Hit(FHurgadorMind::HitsToRelease);
+			for (int32 I = 0; I < 160; ++I) Mind.Tick(1.f / 60.f, false, FVector::ZeroVector);
+			UE_LOG(LogTemp, Warning, TEXT("QUEMA %d herido %d"), F, Mind.IsWounded());
+			TArray<AActor*> All; UGameplayStatics::GetAllActorsOfClass(C, ACSTrainingDummy::StaticClass(), All);
+			TArray<AActor*> Posts; UGameplayStatics::GetAllActorsOfClass(C, ACSStrikingPost::StaticClass(), Posts); All.Append(Posts);
+			for (AActor* Each : All) Each->SetActorHiddenInGame(true);
+			UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
+			Fill->SetupAttachment(Cam->GetRootComponent());
+			Fill->RegisterComponent();
+			Fill->SetIntensityUnits(ELightUnits::Candelas);
+			Fill->SetIntensity(18.f);
+			Fill->SetAttenuationRadius(1200.f);
+			Fill->SetCastShadows(false);
+		}
+		if (F < 56) return;
+		if (F == 100) Burn->Press();
+		int32 View = 0; FParse::Value(FCommandLine::Get(), TEXT("VesnaVista="), View);
+		const FVector Ways[] = { FVector(0.75f, 0.65f, 0.45f), FVector(-1.f, 0.08f, 0.22f), FVector(-0.25f, 1.f, 0.5f), FVector(0.4f, -1.f, 0.55f), FVector(0.03f, -0.12f, 1.f), FVector(1.f, -0.08f, 0.22f), FVector(0.45f, -1.f, 0.5f), FVector(1.f, 0.5f, 0.45f), FVector(-0.5f, 0.9f, 0.55f) };
+		static FVector Look = FVector::ZeroVector;
+		const FVector Wanted = View >= 6 ? Den + FVector(40.f, 0.f, 45.f) : C->GetActorLocation() + FVector(0.f, 28.f, -48.f);
+		Look = F == 56 ? Wanted : FMath::VInterpTo(Look, Wanted, 1.f / 30.f, 4.f);
+		const FVector Eye = Look + Ways[View].GetSafeNormal() * (View == 4 ? 620.f : View >= 6 ? 640.f : 520.f);
+		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
+		PC->SetViewTarget(Cam);
+		const UVesnaAnimInstance* A = Cast<UVesnaAnimInstance>(C->GetMesh()->GetAnimInstance());
+		const USkeletalMeshComponent* M = C->GetMesh();
+		if (A && Burn->IsBurning() && F % 3 == 0)
+		{
+			const FVesnaTargets& T = A->GetTargets();
+			const auto Fist = [&](const TCHAR* Bone, bool bRight, const FVector& Offset)
+			{
+				return M->GetSocketTransform(Bone, RTS_Component).TransformPosition(UVesnaAnimInstance::HandFrame(M->GetSkeletalMeshAsset(), bRight).RotateVector(Offset));
+			};
+			const auto Bone = [&](const TCHAR* Name) { return M->GetSocketLocation(Name) - Den; };
+			const auto Out = [&](const TCHAR* Name) { return HurgadorShape::Outside(FVector2D(Bone(Name))); };
+			UE_LOG(LogTemp, Warning, TEXT("QUEMA %d t %.2f mano der %.1f izq %.1f pie %.1f | fuera: cabeza %.0f(z %.0f) rodilla %.0f z %.0f manos %.0f(z %.0f) %.0f(z %.0f) | hato %s"), F, Burn->GetPoseTime(),
+				FVector::Dist(Fist(TEXT("hand_r"), true, Stance->GripOffset), T.ClimbRight.Grip) * T.ClimbRight.Weight,
+				FVector::Dist(Fist(TEXT("hand_l"), false, -Stance->GripOffset), T.ClimbLeft.Grip) * T.ClimbLeft.Weight,
+				FVector::Dist(M->GetSocketTransform(TEXT("foot_l"), RTS_Component).GetLocation(), T.Ankle),
+				Out(TEXT("head")), Bone(TEXT("head")).Z, Out(TEXT("calf_l")), Bone(TEXT("calf_l")).Z, Out(TEXT("hand_r")), Bone(TEXT("hand_r")).Z, Out(TEXT("hand_l")), Bone(TEXT("hand_l")).Z,
+				*(Burn->GetBundleTransform().GetLocation() - Den).ToCompactString());
+			if (T.CrutchLay >= 1.f && F % 15 == 0)
+			{
+				const FTransform W = M->GetComponentTransform();
+				UE_LOG(LogTemp, Warning, TEXT("QUEMA %d muleta tumbada fuera %.0f y %.0f"), F, HurgadorShape::Outside(FVector2D(W.TransformPosition(T.LaidTip) - Den)), HurgadorShape::Outside(FVector2D(W.TransformPosition(T.LaidTop) - Den)));
+			}
+			static bool bLogged = false;
+			if (!bLogged && Burn->GetPoseTime() >= VesnaBurn::Reached - 0.05f)
+			{
+				bLogged = true;
+				UE_LOG(LogTemp, Warning, TEXT("QUEMA %d nudo colgado en malla %s, mano va a %s"), F, *M->GetComponentTransform().InverseTransformPosition(Burn->GetBundleTransform().GetLocation()).ToCompactString(), *T.ClimbLeft.Grip.ToCompactString());
+			}
+		}
+		if (A && Burn->IsBurning() && Burn->GetPoseTime() > VesnaBurn::Unhooked && Burn->GetPoseTime() < VesnaBurn::Gripped)
+		{
+			// Holgura entre el hato y la pierna, el munon y el delantal (negativa: se cortan)
+			const FTransform H2 = Burn->GetBundleTransform();
+			const auto Gap = [&](const TCHAR* From, const TCHAR* To, float Radius)
+			{
+				float Best = 1000.f;
+				for (int32 I = 0; I <= 20; ++I)
+				{
+					const FVector P = H2.TransformPosition(FVector(FMath::Lerp(-13.f, 16.f, I / 20.f), 0.f, 0.f));
+					Best = FMath::Min(Best, float(FMath::PointDistToSegment(P, M->GetSocketLocation(From), M->GetSocketLocation(To))) - Radius - 5.5f);
+				}
+				return Best;
+			};
+			static float Least[3] = { 1000.f, 1000.f, 1000.f };
+			const float Each[3] = { Gap(TEXT("thigh_l"), TEXT("calf_l"), 7.f), Gap(TEXT("calf_l"), TEXT("foot_l"), 5.5f), Gap(TEXT("pelvis"), TEXT("spine_03"), 13.f) };
+			for (int32 I = 0; I < 3; ++I) if (Each[I] < Least[I]) { Least[I] = Each[I]; UE_LOG(LogTemp, Warning, TEXT("QUEMA %d t %.2f holgura minima %d: %.1f cm"), F, Burn->GetPoseTime(), I, Each[I]); }
+		}
+		static int32 Was = -1; const int32 Now = (Burn->IsBusy() ? 1 : 0) + (Burn->IsBurning() ? 2 : 0) + (Burn->HasBundle() ? 4 : 0);
+		if (Now != Was) { Was = Now; UE_LOG(LogTemp, Warning, TEXT("QUEMA %d ocupada %d gesto %d hato %d Vesna %s fuera %.0f giro %.0f"), F, Burn->IsBusy(), Burn->IsBurning(), Burn->HasBundle(), *(C->GetActorLocation() - Den).ToCompactString(), HurgadorShape::Outside(FVector2D(C->GetActorLocation() - Den)), C->GetActorRotation().Yaw); }
+		static EHurgadorState Last = EHurgadorState::Hidden;
+		if (H && H->GetMind().GetState() != Last) { Last = H->GetMind().GetState(); UE_LOG(LogTemp, Warning, TEXT("QUEMA %d estado hurgador %d"), F, int32(Last)); }
+		if (F >= 90) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), FParse::Param(FCommandLine::Get(), TEXT("VesnaUI")), false);
+		if (FParse::Param(FCommandLine::Get(), TEXT("VesnaRodeo")) && F % 6 == 0 && Burn->IsBusy() && !Burn->IsBurning()) UE_LOG(LogTemp, Warning, TEXT("QUEMA %d andando %s fuera %.0f"), F, *(C->GetActorLocation() - Den).ToCompactString(), HurgadorShape::Outside(FVector2D(C->GetActorLocation() - Den)));
+		if (F > (FParse::Param(FCommandLine::Get(), TEXT("VesnaRodeo")) ? 640 : View >= 6 ? 700 : 520)) FPlatformMisc::RequestExit(false);
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaSolido")))
+	{
+		// La boca no se pisa (anda, salta y la rodea) y el Hurgador asomado es solido: tropieza con el brazo,
+		// le da con la espada y le clava un virote. -VesnaCenital: desde arriba
+		static ACSHurgador* H = nullptr;
+		const FVector Den(-700.f, 200.f, 0.f);
+		if (F == 55)
+		{
+			H = C->GetWorld()->SpawnActor<ACSHurgador>(Den, FRotator::ZeroRotator);
+			C->SetActorLocationAndRotation(Den + FVector(20.f, -320.f, Start.Z), FRotator(0.f, 90.f, 0.f));
+			PC->SetControlRotation(FRotator(0.f, 90.f, 0.f));
+			TArray<AActor*> All; UGameplayStatics::GetAllActorsOfClass(C, ACSTrainingDummy::StaticClass(), All);
+			TArray<AActor*> Posts; UGameplayStatics::GetAllActorsOfClass(C, ACSStrikingPost::StaticClass(), Posts); All.Append(Posts);
+			for (AActor* Each : All) Each->SetActorHiddenInGame(true);
+		}
+		if (F < 56) return;
+		if (F >= 70 && F < 195) C->AddMovementInput(FVector(0.f, 1.f, 0.f), 1.f);
+		if (F == 150) C->Jump();
+		if (F >= 195 && F < 270) C->AddMovementInput(FVector(1.f, 0.35f, 0.f).GetSafeNormal(), 1.f);
+		if (F == 280) { C->SetActorLocationAndRotation(Den + FVector(62.f, 290.f, Start.Z), FRotator(0.f, -90.f, 0.f)); PC->SetControlRotation(FRotator(0.f, -90.f, 0.f)); }
+		if (F == 290) C->Tags.Add(ACSHurgador::BareSkinTag);
+		if (F >= 420 && F < 500) C->AddMovementInput(FVector(0.f, -1.f, 0.f), 1.f);
+		if (F == 510) Stance->DrawWeapon(EVesnaWeapon::Sword);
+		if (F == 550 || F == 645) { Stance->PressCrouch(); Stance->ReleaseCrouch(); }
+		if (F == 585 || F == 625) Stance->PressAttack();
+		if (F == 588 || F == 628) Stance->ReleaseAttack();
+		if (F == 665) Stance->DrawWeapon(EVesnaWeapon::Crossbow);
+		if (F == 725) { Stance->SetWantsToAim(true); PC->SetControlRotation(FRotator(-27.f, -90.f, 0.f)); }
+		if (F == 755) Stance->PressAttack();
+		if (F == 758) Stance->ReleaseAttack();
+		if (F == 800) { Stance->SetWantsToAim(false); C->Tags.Remove(ACSHurgador::BareSkinTag); }
+		USkeletalMeshComponent* B = C->GetMesh();
+		const UVesnaAnimInstance* A = Cast<UVesnaAnimInstance>(B->GetAnimInstance());
+		const bool bFoot = ACSHurgador::IsOverMouth(*C->GetWorld(), B->GetSocketLocation(TEXT("foot_l")));
+		const bool bTip = A && ACSHurgador::IsOverMouth(*C->GetWorld(), B->GetComponentTransform().TransformPosition(A->GetTargets().CrutchTip));
+		float Near = 1000.f;
+		if (A)
+		{
+			const FVector Tip = B->GetComponentTransform().TransformPosition(A->GetTargets().CrutchTip) - Den;
+			for (int32 I = 0; I < 720; ++I) Near = FMath::Min(Near, float(FVector::Dist2D(Tip, HurgadorShape::Teardrop(2.f * PI * I / 720.f))));
+			if (bTip) UE_LOG(LogTemp, Warning, TEXT("SOLIDO %d contera a %.1f del contorno, z %.1f"), F, Near, Tip.Z);
+		}
+		if (bFoot) UE_LOG(LogTemp, Warning, TEXT("SOLIDO %d sobre la boca: pie %d contera %d"), F, bFoot, bTip);
+		if (A && Stance->GetCombat().GetState().Rebound >= 0.f && Stance->GetCombat().GetState().Rebound < 0.04f) UE_LOG(LogTemp, Warning, TEXT("SOLIDO %d la espada rebota"), F);
+		if (A && H && F >= 400 && F % 5 == 0)
+		{
+			// Holgura entre sus piernas, la muleta y las armas y el cuerpo del Hurgador (negativa: lo atraviesa)
+			TArray<UCapsuleComponent*> Solid; H->GetComponents(Solid);
+			const auto Gap = [&](const FVector& P, const FVector& Q, float Thick)
+			{
+				float Least = 1000.f;
+				for (const UCapsuleComponent* Each : Solid)
+				{
+					const FVector Axis = Each->GetComponentQuat().GetUpVector() * (Each->GetScaledCapsuleHalfHeight() - Each->GetScaledCapsuleRadius());
+					FVector On, Off; FMath::SegmentDistToSegmentSafe(P, Q, Each->GetComponentLocation() - Axis, Each->GetComponentLocation() + Axis, On, Off);
+					Least = FMath::Min(Least, float(FVector::Dist(On, Off)) - Each->GetScaledCapsuleRadius() - Thick);
+				}
+				return Least;
+			};
+			const auto Bone = [&](const TCHAR* Name) { return B->GetSocketLocation(Name); };
+			const FTransform W = B->GetComponentTransform();
+			const FVesnaTargets& T = A->GetTargets();
+			UE_LOG(LogTemp, Warning, TEXT("SOLIDO %d holgura muslo %.0f espinilla %.0f pie %.0f munon %.0f muleta %.0f"), F,
+				Gap(Bone(TEXT("thigh_l")), Bone(TEXT("calf_l")), 7.f), Gap(Bone(TEXT("calf_l")), Bone(TEXT("foot_l")), 6.f),
+				Gap(Bone(TEXT("foot_l")), Bone(TEXT("ball_l")), 5.f), Gap(Bone(TEXT("thigh_r")), Bone(TEXT("calf_r")), 7.f),
+				Gap(W.TransformPosition(T.CrutchTip), W.TransformPosition(Stance->GetStance() == EVesnaStance::Combat ? T.HeldTop : T.ClimbRight.Grip), 2.f));
+		}
+		static EHurgadorState Last = EHurgadorState::Hidden;
+		if (H && H->GetMind().GetState() != Last) { Last = H->GetMind().GetState(); UE_LOG(LogTemp, Warning, TEXT("SOLIDO %d estado %d"), F, int32(Last)); }
+		if (F % 15 == 0) UE_LOG(LogTemp, Warning, TEXT("SOLIDO %d Vesna %s"), F, *(C->GetActorLocation() - Den).ToCompactString());
+		TArray<AActor*> Bolts; UGameplayStatics::GetAllActorsOfClass(C, AVesnaBolt::StaticClass(), Bolts);
+		for (AActor* Each : Bolts) if (F % 10 == 0) UE_LOG(LogTemp, Warning, TEXT("SOLIDO %d virote %s en %s de %s"), F, *(Each->GetActorLocation() - Den).ToCompactString(), *GetNameSafe(Each->GetRootComponent()->GetAttachParent()), *GetNameSafe(Each->GetAttachParentActor()));
+		const bool bTop = FParse::Param(FCommandLine::Get(), TEXT("VesnaCenital"));
+		const FVector Look = Den + FVector(20.f, 20.f, 40.f);
+		const FVector From = bTop ? FVector(0.15f, -0.02f, 1.f) : FVector(0.95f, -0.22f, 0.55f);
+		if (F == 56)
+		{
+			UPointLightComponent* Fill = NewObject<UPointLightComponent>(Cam);
+			Fill->SetupAttachment(Cam->GetRootComponent());
+			Fill->RegisterComponent();
+			Fill->SetIntensityUnits(ELightUnits::Candelas);
+			Fill->SetIntensity(40.f);
+			Fill->SetAttenuationRadius(1800.f);
+			Fill->SetCastShadows(false);
+		}
+		const FVector Eye = Look + From.GetSafeNormal() * (bTop ? 1250.f : 1150.f);
+		Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
+		PC->SetViewTarget(Cam);
+		if (F >= 70) FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / FString::Printf(TEXT("VShots/f%04d.png"), F), false, false);
+		if (F > 900) FPlatformMisc::RequestExit(false);
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaHurgador")))

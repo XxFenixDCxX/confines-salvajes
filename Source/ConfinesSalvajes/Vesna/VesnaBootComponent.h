@@ -6,6 +6,8 @@
 #include "Components/ActorComponent.h"
 #include "VesnaBootComponent.generated.h"
 
+class SWidget;
+
 class UStaticMeshComponent;
 
 /**
@@ -36,6 +38,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Vesna")
 	bool IsBusy() const { return Phase != EPhase::None; }
 
+	/** Descalza y junto a la bota: el aviso «B» está a la vista */
+	bool IsPromptShown() const { return bPrompt; }
+
 	/** El gesto en sí: la pose la marca VesnaBoot::Pose y no las marchas */
 	bool IsChanging() const { return Phase == EPhase::Changing; }
 	/** Instante del gesto sobre el tiempo de quitársela (ponérsela lo recorre al revés) */
@@ -53,6 +58,7 @@ public:
 protected:
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 
@@ -74,6 +80,8 @@ private:
 	bool Walk(const FVector& Goal, float Tolerance, float DeltaTime);
 	void Begin();
 	void Show(bool bLoose);
+	/** La bota suelta, creada de antemano y con sus texturas a tope para que no aparezca gris */
+	void MakeLooseBoot();
 	void Finish();
 	/** La enganchan o cae a mitad: la bota se queda donde toque */
 	void Interrupt();
@@ -84,6 +92,10 @@ private:
 	bool bPutOn = false;
 	/** La bota está fuera del pie ahora mismo */
 	bool bLoose = false;
+	bool bPrompt = false;
+	TSharedPtr<SWidget> PromptWidget;
+	/** Al empezar se dibuja un instante, diminuta, para que el motor la tenga lista antes de usarla (s) */
+	float WarmUp = 1.f;
 	float Time = 0.f;
 	float IdleClock = 0.f;
 	/** Dónde estaba al quitársela: los pies y el giro */

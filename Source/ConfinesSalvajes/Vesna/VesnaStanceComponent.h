@@ -328,6 +328,7 @@ private:
 	UStaticMeshComponent* CreateProp(const TSoftObjectPtr<UStaticMesh>& Mesh, const FTransform& Offset);
 
 	void PressBoot();
+	void PressBurn();
 	void DrawSword() { DrawWeapon(EVesnaWeapon::Sword); }
 	void DrawCrossbow() { DrawWeapon(EVesnaWeapon::Crossbow); }
 	void StartAiming() { SetWantsToAim(true); }
@@ -394,6 +395,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> BootAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> BurnAction;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> CrouchAction;

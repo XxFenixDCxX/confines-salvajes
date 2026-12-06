@@ -161,6 +161,24 @@ reaparece en el último punto de control.
   choca; si la enganchan a mitad del gesto, la muleta saltaría a la mano.
 - Sin probar: mando y la escena con el Hurgador y la bota real juntos (la etiqueta, solo en test).
 
+### Boca y cuerpo sólidos (aprobado en vídeo, 2026-12-06)
+- La boca la cierra un cerco invisible a 36 cm del contorno (el aro entero y sitio para la contera): ni se pisa ni se salta. No se sienta a descalzarse sobre ella y al caer procura no tenderse encima (esto, sin ver en juego).
+- Asomado, brazos, cuello y cabeza paran a Vesna y, si se mueven contra ella, la apartan. El brazo que lanza no para a nadie desde el aviso hasta que suelta.
+- Las armas chocan con la forma exacta de las piezas (colisión compleja en los assets; la pone `Tools/importar_hurgador.py`). No le quitan vida.
+- Test `ConfinesSalvajes.Hurgador.Solido`. Captura: `-VesnaShots -VesnaSolido` (`-VesnaCenital`). Vídeos locales: `Saved/hurgador-solido.mp4` y `hurgador-cenital.mp4`.
+- Sin comprobar: ballesta, espada en guardia y brazos de Vesna arrimada al máximo; mando.
+
+### La quema (diseño aprobado, 2026-12-06; gesto de Vesna aprobado en vídeo, 2026-12-06; muerte sin construir)
+- Solo **después de librarse de un agarre**: él se esconde herido y queda 12 s sin atender a nada. Si ella empieza a tiempo, el gesto se completa; si tarda, vuelve a notarla y el hato no se gasta.
+- Tecla **`E`** (botón izquierdo del mando), una pulsación, a menos de 1,5 m del aro. Ella se coloca sola en el borde, a un lado o por la parte redonda, nunca por los surcos. Vale calzada o descalza; si no se puede, un texto dice por qué.
+- **Lleva un hato preparado** colgado de la mochila (trapos y astillas negros de brea, con un cabo). Desaparece al usarlo; al reaparecer lo recupera salvo que él ya haya muerto. Se enciende con **pedernal y eslabón**.
+- Gesto (~6 s): guarda el arma, rodilla a tierra con la muleta tumbada, deja el hato junto a la boca, dos golpes de eslabón (prende al segundo), lo empuja por el cabo y cae dentro, recoge la muleta, se levanta y retrocede.
+- Muerte (~6 s): un segundo de silencio, resplandor, humo y temblor; salen cabeza y brazos ardiendo, azotan hacia los surcos y se desploman sobre el aro. Quedan los restos chamuscados con un hilo de humo. No revive aunque ella reaparezca.
+- Fuego, humo y chispas: piezas low-poly propias movidas por código, con luz que parpadea.
+- Modelos **aprobados en renders** (2026-12-06): `Tools/modelar_quema.py` (renders en `Saved/Quema/`) e `importar_quema.py` (`/Game/Hurgador/Quema`). El hato cuelga del costado izquierdo de la mochila.
+- Orden, aprobando cada paso: modelos (renders) → gesto (vídeo) → muerte (vídeo) → todo seguido en `Lvl_Pruebas`.
+- **Gesto construido** (`Vesna/VesnaBurn.{h,cpp}` y `VesnaBurnComponent`): ~7,3 s tras llegar a su sitio (a 80 cm del contorno, y se adelanta 18 cm al arrodillarse). La muleta se tumba **hacia atrás**, no hacia delante (se metería en la boca). Empuja el hato **por el cabo** sobre el aro hasta que cae. Sale un aviso «E · Quemar la madriguera» abajo en el centro mientras se puede. Si la tiran o la agarran a mitad, el hato vuelve a la mochila. Gamepad sin probar.
+
 ## 3. Hondoval en bloques
 Nivel propio, por script: casa de Vesna → huertos con una madriguera vacía → linde con un
 borde bajo y uno alto marcados `Trepable` → paso con surcos y salientes de refugio →

@@ -1,6 +1,7 @@
 // Confines Salvajes
 
 #include "Vesna/VesnaFallComponent.h"
+#include "Hurgador/CSHurgador.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Combat/CSHealthComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -133,6 +134,15 @@ float UVesnaFallComponent::FindTurn() const
 			if (!World->LineTraceSingleByChannel(Hit, At(FVector(Along, -22.f, 40.f)), At(FVector(Along, -22.f, -15.f)), ECC_Visibility, Params))
 			{
 				Score += 2;
+			}
+		}
+		// Ni tendida sobre la boca de una madriguera
+		for (const float Along : { 0.f, 60.f, 120.f })
+		{
+			if (ACSHurgador::IsOverMouth(*World, At(FVector(Along, -22.f, 0.f))))
+			{
+				Score += 3;
+				break;
 			}
 		}
 		if (Score < BestScore)

@@ -22,6 +22,7 @@
 #include "Vesna/VesnaAnimInstance.h"
 #include "Vesna/VesnaBolt.h"
 #include "Vesna/VesnaBootComponent.h"
+#include "Vesna/VesnaBurnComponent.h"
 #include "Vesna/VesnaDragComponent.h"
 #include "Vesna/VesnaSword.h"
 #include "Kismet/GameplayStatics.h"
@@ -116,6 +117,11 @@ void UVesnaStanceComponent::BeginPlay()
 	CreateParts(MerchantParts, MerchantComponents);
 	CreateParts({ BootMesh }, BootComponents);
 	CreateParts({ BareFootMesh }, BareFootComponents);
+	// Escondido no carga sus texturas, y al descalzarse se vería gris un instante: que estén siempre a tope
+	for (USkeletalMeshComponent* Foot : BareFootComponents)
+	{
+		Foot->bForceMipStreaming = true;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("VesnaHuertos")))
 	{
 		Look = EVesnaLook::Gardens;
@@ -545,6 +551,10 @@ void UVesnaStanceComponent::Revive()
 	{
 		Boot->Reset();
 	}
+	if (UVesnaBurnComponent* Burn = GetOwner()->FindComponentByClass<UVesnaBurnComponent>())
+	{
+		Burn->Reset();
+	}
 	if (bWeaponLoose)
 	{
 		// Vuelve a su sitio: PlaceWeapons la engancha donde toque
@@ -569,8 +579,9 @@ void UVesnaStanceComponent::Flinch(const FVector& Direction)
 	ACharacter* Character = Cast<ACharacter>(GetOwner());
 	const UVesnaDragComponent* Drag = Character ? Character->FindComponentByClass<UVesnaDragComponent>() : nullptr;
 	const UVesnaBootComponent* Boot = Character ? Character->FindComponentByClass<UVesnaBootComponent>() : nullptr;
-	// Sentada con la bota a medias no se encoge: la vida sí la pierde
-	if (!Character || (Drag && Drag->IsSeized()) || (Boot && Boot->IsChanging()))
+	const UVesnaBurnComponent* Burn = Character ? Character->FindComponentByClass<UVesnaBurnComponent>() : nullptr;
+	// Sentada con la bota a medias o de rodillas con el hato no se encoge: la vida sí la pierde
+	if (!Character || (Drag && Drag->IsSeized()) || (Boot && Boot->IsChanging()) || (Burn && Burn->IsBurning()))
 	{
 		return;
 	}
@@ -808,8 +819,11 @@ void UVesnaStanceComponent::BindInput(UEnhancedInputComponent* Input)
 		AttackAction = NewObject<UInputAction>(this, TEXT("IA_VesnaAttack"));
 		AimAction = NewObject<UInputAction>(this, TEXT("IA_VesnaAim"));
 		BootAction = NewObject<UInputAction>(this, TEXT("IA_VesnaBoot"));
+		BurnAction = NewObject<UInputAction>(this, TEXT("IA_VesnaBurn"));
 		MappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Vesna"));
 
+		MappingContext->MapKey(BurnAction, EKeys::E);
+		MappingContext->MapKey(BurnAction, EKeys::Gamepad_FaceButton_Left);
 		MappingContext->MapKey(BootAction, EKeys::B);
 		MappingContext->MapKey(BootAction, EKeys::Gamepad_DPad_Down);
 		MappingContext->MapKey(CrouchAction, EKeys::C);
@@ -830,6 +844,7 @@ void UVesnaStanceComponent::BindInput(UEnhancedInputComponent* Input)
 	}
 
 	Input->BindAction(BootAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::PressBoot);
+	Input->BindAction(BurnAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::PressBurn);
 	Input->BindAction(CrouchAction, ETriggerEvent::Started, this, &UVesnaStanceComponent::PressCrouch);
 	Input->BindAction(CrouchAction, ETriggerEvent::Completed, this, &UVesnaStanceComponent::ReleaseCrouch);
 	Input->BindAction(CrouchAction, ETriggerEvent::Canceled, this, &UVesnaStanceComponent::ReleaseCrouch);
@@ -852,6 +867,14 @@ void UVesnaStanceComponent::PressBoot()
 	if (UVesnaBootComponent* Boot = GetOwner()->FindComponentByClass<UVesnaBootComponent>())
 	{
 		Boot->Press();
+	}
+}
+
+void UVesnaStanceComponent::PressBurn()
+{
+	if (UVesnaBurnComponent* Burn = GetOwner()->FindComponentByClass<UVesnaBurnComponent>())
+	{
+		Burn->Press();
 	}
 }
 
